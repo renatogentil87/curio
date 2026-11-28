@@ -1,8 +1,6 @@
 # Foundations Architecture Decisions
 
-A grouped log of the foundational platform decisions for ShopFlow — landing zone, environment model,
-and Terraform state backend. Same ADR format (Context / Decision / Consequences) as
-`0001-record-architecture-decisions.md`; supersede in place with a dated note if reversed.
+A grouped log of the foundational platform decisions for ShopFlow: the landing zone, the environment model, and the Terraform state backend. Same ADR format (Context, Decision, Consequences) as `0001-record-architecture-decisions.md`. If a decision here is reversed later, I supersede it in place with a dated note rather than deleting it.
 
 ---
 
@@ -11,74 +9,51 @@ and Terraform state backend. Same ADR format (Context / Decision / Consequences)
 - **Date:** 2026-11-25
 
 ### Context
-ShopFlow is built as a realistic multi-account project. It needs governance, guardrails, and
-centralized audit logging from day one, rather than a single hand-managed account.
+ShopFlow is meant to be a realistic multi-account project. It needs governance, guardrails, and centralized audit logging from the start, not a single hand-managed account.
 
 ### Decision
-Use **AWS Control Tower** to set up the landing zone. Place the workload accounts
-(`shopflow-dev` / `stage` / `prod`) under a **Workloads OU**, enrolled in Control Tower so they are
-automatically governed. Keep the shared accounts — **management, Log Archive, Audit** — clean (no
-application workloads). Rely on the Control Tower **organization-level CloudTrail** and **Config
-aggregator** for cross-account logging and compliance; do **not** create per-account CloudTrail
-trails.
+Use AWS Control Tower for the landing zone. Place the workload accounts (`shopflow-dev`, `stage`, `prod`) under a Workloads OU, enrolled in Control Tower so they are governed automatically. Keep the shared accounts (management, Log Archive, Audit) clean, with no application workloads in them. Rely on the Control Tower organization CloudTrail and the Config aggregator for cross-account logging and compliance, and do not create per-account CloudTrail trails.
 
 ### Consequences
-- Guardrails, org trail, and Config come configured out of the box.
-- Separation of duties: workloads never run in management/Log Archive/Audit.
-- No per-account trails (avoids duplicate CloudTrail charges; the org trail already covers every
-  enrolled account automatically).
+- Guardrails, the org trail, and Config come configured out of the box.
+- Workloads never run in the management, Log Archive, or Audit accounts, which keeps duties separated.
+- There are no per-account trails, which avoids duplicate CloudTrail charges, since the org trail already covers every enrolled account.
 - Control Tower landing-zone version upgrades become an ongoing operational task.
-- Resources are created in the workload accounts; logging flows to the shared accounts with no action
-  needed in those accounts.
+- Resources are created in the workload accounts, and logging flows to the shared accounts with no action needed there.
 
 ---
 
-## FND-2: Three separate accounts for dev / stage / prod
+## FND-2: Three separate accounts for dev, stage, and prod
 - **Status:** Accepted
 - **Date:** 2026-11-25
 
 ### Context
-The application needs isolated environments to promote changes safely and to mirror a real SDLC. The
-shared network backbone, by contrast, is a single shared service and should not be triplicated.
+The application needs isolated environments so I can promote changes safely and mirror a real SDLC.
 
 ### Decision
-Use **three separate AWS accounts** — `shopflow-dev`, `shopflow-stage`, `shopflow-prod` — under the
-Workloads OU, each enrolled in Control Tower. The **application layer** is promoted **dev → stage →
-prod** through the pipeline, with a manual approval gate before prod. Each account holds its own app
-VPC that attaches to the **single shared network backbone** (the backbone is not replicated per
-environment, per the AWS SRA Network-account pattern).
+Use three separate AWS accounts (`shopflow-dev`, `shopflow-stage`, `shopflow-prod`) under the Workloads OU, each enrolled in Control Tower. The application layer promotes dev → stage → prod through the pipeline, with a manual approval gate before prod. Each account holds its own VPC.
 
 ### Consequences
-- Strong blast-radius isolation and least-privilege per environment (a dev credential cannot touch
-  prod).
-- Natural home for per-account resources, including each account's own Terraform state (see FND-3).
-- More accounts to manage, but Control Tower automates enrollment and guardrails.
+- Strong blast-radius isolation and least privilege per environment. A dev credential cannot touch prod.
+- A natural home for per-account resources, including each account's own Terraform state (see FND-3).
+- More accounts to manage, though Control Tower automates enrollment and guardrails.
 - The prod approval gate enforces promotion discipline.
 
 ---
 
-## FND-3: Per-account Terraform state backend (S3 + native locking)
+## FND-3: Per-account Terraform state backend (S3 with native locking)
 - **Status:** Accepted
 - **Date:** 2026-11-25
 
 ### Context
-Terraform needs remote state before the pipeline can run, and the multi-account model (FND-2) means
-state should live with the account it manages. State also contains secrets in plaintext, so it must
-be protected.
+Terraform needs remote state before the pipeline can run, and the multi-account model (FND-2) means state should live with the account it manages. State also contains secrets in plaintext, so it must be protected.
 
 ### Decision
-Each account has its **own S3 state bucket in that account** (dev state in the dev account, etc.),
-with **versioning on**, **encryption on**, and **Block Public Access on**. Use **S3 native state
-locking via `use_lockfile = true`** — **not** a DynamoDB lock table (DynamoDB-based locking is
-deprecated in the Terraform S3 backend). Because backend blocks cannot be parameterized with
-variables, use **per-environment directories** (`infra/envs/dev|stage|prod/`), each with its own
-`backend.tf` pointing at that account's bucket. Bootstrap each account's backend by creating the
-bucket with local state, then `terraform init -migrate-state`.
+Each account gets its own S3 state bucket in that account (dev state in the dev account, and so on), with versioning on, encryption on, and Block Public Access on. Use S3 native state locking through `use_lockfile = true` rather than a DynamoDB lock table, since DynamoDB-based locking is deprecated in the Terraform S3 backend. Backend blocks cannot take variables, so each environment has its own directory (`infra/envs/dev|stage|prod/`) with its own `backend.tf` pointing at that account's bucket. Bootstrap each account's backend by creating the bucket with local state, then running `terraform init -migrate-state`.
 
 ### Consequences
-- State isolation per account: dev credentials cannot read or write prod state.
-- No DynamoDB table to create or manage (native lockfile handles locking).
-- The backend is bootstrapped three times (once per account) — accepted repetition.
-- Backend values are hardcoded per env directory (not variable-driven), which is a Terraform
-  constraint, not a choice.
-- Versioning provides recovery from a corrupted or accidental state write.
+- State is isolated per account, so dev credentials cannot read or write prod state.
+- There is no DynamoDB table to create or manage, since the native lockfile handles locking.
+- The backend is bootstrapped once per account, which is repetition I accept.
+- Backend values are hardcoded per environment directory rather than variable-driven, which is a Terraform constraint rather than a choice.
+- Versioning gives me recovery from a corrupted or accidental state write.
