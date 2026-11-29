@@ -183,6 +183,44 @@ Aurora. That is DynamoDB's job. Do not store the cart or lesson progress in Auro
 those are DynamoDB tables, because they are high-write key-value data. Aurora holds
 only what must be transactional or relational.
 
+## Alternatives considered
+
+Recording not just what was chosen, but why, and why not the obvious alternative.
+
+### Aurora PostgreSQL vs all-DynamoDB for the transactional core
+I considered putting users, orders, order items, enrollments, assignments, and
+grades in DynamoDB with a single-table design. It is possible: DynamoDB supports
+ACID transactions, so the "order plus order items plus enrollments in one commit"
+write can be done. I rejected it for this core because the data is relational and
+reporting-heavy, which is DynamoDB's weak spot:
+- Enrollments are a many-to-many relationship between learners and courses.
+  DynamoDB has no joins and models this with duplicated items and secondary
+  indexes, which gets awkward as relationships grow.
+- The queries will keep evolving (revenue by month, average grade per course,
+  learners in a course who have not submitted). SQL expresses these as ad-hoc
+  WHERE, JOIN, and GROUP BY at any time, while DynamoDB needs a key design or a
+  GSI per access pattern and cannot aggregate at all.
+Aurora is simpler and far more flexible for a query set that grows over time.
+
+### Aurora Serverless v2 vs provisioned Aurora vs single-instance RDS
+I chose Aurora Serverless v2 so capacity scales with load and I do not have to pick
+an instance size up front, which suits a project with low, bursty dev traffic.
+Single-instance RDS PostgreSQL was an option but gives up Aurora's storage layer and
+read scaling. The accepted trade-off: Serverless v2 has a minimum-capacity floor, so
+it costs money even when idle. I manage that operationally (tear down the dev data
+tier when it is not in use) rather than by changing the engine choice.
+
+### DynamoDB (not Aurora) for catalog, cart, and progress
+These are key-value workloads with no relational or reporting need: the catalog is
+read by course id, the cart is ephemeral with a TTL, and progress is a frequent
+write keyed by learner and course. DynamoDB fits all three and scales to zero cost
+when idle. Putting them in Aurora would load the relational engine for no benefit.
+
+### OpenSearch (not SQL or DynamoDB) for search
+Course search is keyword-based, relevance-ranked, and typo-tolerant. SQL LIKE and
+DynamoDB scans do this poorly. OpenSearch is purpose-built for it, so it owns search
+and is fed from DynamoDB by the stream sync.
+
 ## Consequences
 
 - Five data services to operate, each justified. Build order in dev: Aurora, then the DynamoDB catalog and cart, then S3 + CloudFront, then OpenSearch with the stream sync, then Cognito with role groups.

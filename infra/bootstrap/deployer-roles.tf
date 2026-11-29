@@ -10,8 +10,7 @@
 data "aws_caller_identity" "current" {}
 
 data "aws_iam_policy_document" "deployer_trust" {
-  # CI path: the CodeBuild service role (active CI identity) and the legacy
-  # GitHub-OIDC pipeline role may assume these.
+  # CI path: the CodeBuild service role (the active CI identity) may assume these.
   statement {
     sid     = "CiRoles"
     effect  = "Allow"
@@ -19,7 +18,6 @@ data "aws_iam_policy_document" "deployer_trust" {
     principals {
       type = "AWS"
       identifiers = [
-        aws_iam_role.pipeline.arn,
         "arn:aws:iam::${data.aws_caller_identity.current.account_id}:role/shopflow-codebuild",
       ]
     }
@@ -88,6 +86,31 @@ data "aws_iam_policy_document" "deployer_perms" {
     actions = ["rds:*"]
     resources = ["*"]
   }
+  statement {
+  sid     = "RdsServiceLinkedRole"
+  effect  = "Allow"
+  actions = ["iam:CreateServiceLinkedRole"]
+  resources = ["arn:aws:iam::*:role/aws-service-role/rds.amazonaws.com/AWSServiceRoleForRDS"]
+  condition {
+    test     = "StringLike"
+    variable = "iam:AWSServiceName"
+    values   = ["rds.amazonaws.com"]
+  }
+}
+  statement {
+  sid     = "KmsForRds"
+  effect  = "Allow"
+  actions = ["kms:CreateGrant", "kms:DescribeKey", "kms:Encrypt", "kms:Decrypt",
+             "kms:ReEncrypt*", "kms:GenerateDataKey*", "kms:ListAliases"]
+  resources = ["*"]
+}
+statement {
+  sid       = "SecretsForRdsManagedPassword"
+  effect    = "Allow"
+  actions   = ["secretsmanager:*"]
+  resources = ["*"]
+}
+
 }
 
 
