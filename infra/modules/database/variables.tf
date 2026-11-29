@@ -10,11 +10,11 @@ variable "environment" {
 
 variable "vpc_id" {
   description = "VPC id of the db"
-  type = string
+  type        = string
 }
 
-variable "allowed_security_group_ids"{
+variable "allowed_security_group_ids" {
   description = "SG IDs allowed to reach Aurora on 5432 (app tier, bastion). Empty = no ingress."
-  type = list(string)
-  default = []
+  type        = list(string)
+  default     = []
 }
