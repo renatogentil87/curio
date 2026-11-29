@@ -9,13 +9,50 @@ Learners search for courses, add them to a cart, and buy them. Buying a course e
 
 ## Architecture (3-tier)
 
+```mermaid
+flowchart TB
+    User([Learner / Instructor])
+
+    subgraph Edge[Edge]
+        R53[Route 53 + ACM]
+        CF[CloudFront + WAF]
+    end
+
+    subgraph AWS[AWS account - one per environment]
+        subgraph Public[Public subnets]
+            ALBpub[Public ALB]
+        end
+        subgraph PrivApp[Private subnets - app]
+            Web[Web tier\nFastAPI + Jinja2\nECS Fargate]
+            ALBint[Internal ALB]
+            API[App tier\nFastAPI REST API\nECS Fargate]
+        end
+        subgraph PrivData[Private subnets - data]
+            Aurora[(Aurora PostgreSQL\nServerless v2, Multi-AZ)]
+            OS[(OpenSearch)]
+        end
+    end
+
+    subgraph Managed[AWS managed services]
+        DDB[(DynamoDB\ncatalog, cart, progress)]
+        S3[(S3\ncourse content + uploads)]
+        Cognito[Cognito\nauth + roles]
+    end
+
+    User --> R53 --> ALBpub --> Web
+    User --> CF --> S3
+    Web --> ALBint --> API
+    API --> Aurora
+    API --> OS
+    API --> DDB
+    API --> Cognito
+    DDB -. Streams + Lambda .-> OS
 ```
-Users -> Route 53 + ACM -> Public ALB (WAF)
-           -> Web tier:  FastAPI + Jinja2 (server-rendered)   [ECS Fargate]
-              -> Internal ALB
-                 -> App tier:  FastAPI REST API                [ECS Fargate, private subnets]
-                    -> Data tier:  Aurora PostgreSQL Serverless v2  [private subnets, Multi-AZ]
-```
+
+Users reach the web tier through Route 53 and the public ALB, and fetch course
+content through CloudFront. The web tier calls the API over an internal ALB. The
+API reads and writes the right store for each job. The full data design is in
+`docs/adr/database_adr.md`.
 
 The stack is all Python (FastAPI for both the web and API tiers). The data layer uses the right store for each job: Aurora for users, orders, enrollments, assignments, submissions, and grades; DynamoDB for the course catalog, the cart, and lesson progress; OpenSearch for course search; S3 and CloudFront for course content and uploads; Cognito for auth and roles. The reasoning and the interconnection diagram are in `docs/adr/database_adr.md`.
 
