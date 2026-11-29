@@ -82,6 +82,12 @@ data "aws_iam_policy_document" "deployer_perms" {
     actions   = ["ec2:*"]
     resources = ["*"]
   }
+  statement {
+    sid = "RDSPermissions"
+    effect = "Allow"
+    actions = ["rds:*"]
+    resources = ["*"]
+  }
 }
 
 
