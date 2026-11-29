@@ -20,3 +20,12 @@ module "network" {
   public_subnet_cidrs  = var.public_subnet_cidrs
   private_subnet_cidrs = var.private_subnet_cidrs
 }
+
+module "database" {
+  source   = "../../modules/database"
+  private_subnet_ids = [module.network.private_subnet_ids]
+  providers = {aws = aws.dev}
+  environment = "dev"
+  vpc_id = module.network.vpc_id
+  allowed_security_group_ids = []
+}
