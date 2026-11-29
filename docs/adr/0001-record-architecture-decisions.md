@@ -4,7 +4,7 @@
 - **Date:** 2026-11-25
 
 ## Context
-ShopFlow is a learning and portfolio project for solutions architecture and DevOps. The reasoning behind each choice (why one data store over another, which DR pattern, how the pipeline authenticates) matters as much as the implementation, both for my own learning and for anyone reading the repository. That reasoning needs to live somewhere durable and close to the code.
+Curio is a learning and portfolio project for solutions architecture and DevOps. The reasoning behind each choice (why one data store over another, which DR pattern, how the pipeline authenticates) matters as much as the implementation, both for my own learning and for anyone reading the repository. That reasoning needs to live somewhere durable and close to the code.
 
 ## Decision
 I record every significant architecture decision as an Architecture Decision Record in `docs/adr/`, using the lightweight Michael Nygard format (Context, Decision, Consequences). ADRs are numbered in order and stay immutable once Accepted. When a later decision changes an earlier one, I write a new ADR that supersedes it rather than editing the old one.
