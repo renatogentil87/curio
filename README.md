@@ -2,6 +2,9 @@
 
 A course marketplace and learning platform on AWS, in the style of Udemy. I built it to practice solutions architecture and DevOps end to end: infrastructure as code, containerized services, a managed relational database, and a deployment pipeline that promotes changes across dev, stage, and prod.
 
+![Curio architecture](docs/images/curio-architecture.jpg)
+
+
 > **Status:** in progress. The delivery pipeline and the dev network are in place. Application tiers and data stores are being built one milestone at a time. See `docs/architecture.md` and `ROADMAP.md`.
 
 ## What Curio does
