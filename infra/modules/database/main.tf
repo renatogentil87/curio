@@ -6,7 +6,6 @@ terraform {
     }
   }
 }
-<<<<<<< HEAD
 /**
 1. create db_subnet_group
 2. create security_group (+ ingress rule from app SG)
@@ -16,11 +15,13 @@ terraform {
 /**
 
  */
-cd ~/shared/tam-work/projects/shopflow
 
 resource "aws_db_subnet_group" "this" {
   name       = "${var.environment}-aurora"
-  subnet_ids = var.private_subnet_ids   # the whole list, directly
+  subnet_ids = var.private_subnet_ids
 }
-=======
->>>>>>> origin/main
+
+
+resource "aws_db_instance" "this" {
+
+}
