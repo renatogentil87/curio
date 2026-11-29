@@ -6,6 +6,7 @@ terraform {
     }
   }
 }
+<<<<<<< HEAD
 /**
 1. create db_subnet_group
 2. create security_group (+ ingress rule from app SG)
@@ -21,3 +22,5 @@ resource "aws_db_subnet_group" "this" {
   name       = "${var.environment}-aurora"
   subnet_ids = var.private_subnet_ids   # the whole list, directly
 }
+=======
+>>>>>>> origin/main

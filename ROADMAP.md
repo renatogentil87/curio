@@ -1,4 +1,8 @@
+<<<<<<< HEAD
 # Curio Build Roadmap
+=======
+# ShopFlow Build Roadmap
+>>>>>>> origin/main
 
 I build this one milestone at a time. Each milestone is a working slice that I ship as a PR and promote dev → stage → prod. The point is not to finish a checklist. It is to build a real system and write down why I made each decision, which is the part that turns building into something worth showing.
 
@@ -43,6 +47,7 @@ I build this one milestone at a time. Each milestone is a working slice that I s
 
 ## M3 — Data tier (Aurora, DynamoDB, OpenSearch)
 **Goal:** the API persists to the right store for each job, and database credentials live in Secrets Manager.
+<<<<<<< HEAD
 **Build:** Aurora PostgreSQL Serverless v2 in private subnets for users, orders, order items, enrollments, assignments, submissions, and grades; DynamoDB for the course catalog, the cart, and lesson progress; OpenSearch for course search, kept in sync from DynamoDB by a stream and a Lambda; Secrets Manager for the Aurora credentials; schema and migrations. The full data-store reasoning is in `docs/adr/database_adr.md`.
 **Prove it:** the API reads and writes each store, a checkout writes an order and creates the enrollments in one transaction, a search returns ranked results, and no credentials sit in code or plain env vars.
 **ADRs:** the polyglot data-store decisions (see `database_adr.md`); Serverless v2 vs provisioned; migration tooling; secret rotation.
@@ -57,6 +62,22 @@ I build this one milestone at a time. Each milestone is a working slice that I s
 **Goal:** hot reads are cached and post-purchase work is asynchronous.
 **Build:** a cache in front of the catalog reads; checkout publishes to SQS after the order commits; a Lambda worker handles post-purchase work such as notifications and progress setup; a dead-letter queue for failures.
 **Prove it:** cache hits and misses are observable, checkout returns quickly while the follow-up work runs in the background, the queue drains, and a forced failure lands in the DLQ.
+=======
+**Build:** Aurora PostgreSQL Serverless v2 in private subnets for orders, order items, customers, inventory, and loyalty points; DynamoDB for the product catalog and carts; OpenSearch for search, kept in sync from DynamoDB by a stream and a Lambda; Secrets Manager for the Aurora credentials; schema and migrations. The full data-store reasoning is in `docs/adr/database_adr.md`.
+**Prove it:** the API reads and writes each store, a checkout decrements stock atomically, a search returns ranked results, and no credentials sit in code or plain env vars.
+**ADRs:** the polyglot data-store decisions (see `database_adr.md`); Serverless v2 vs provisioned; migration tooling; secret rotation.
+
+## M4 — Auth (Cognito)
+**Goal:** shoppers can check out as a guest or sign in, and signed-in shoppers get history and points.
+**Build:** a Cognito user pool; the web login flow; the API validating the JWT; guest checkout tied to an email.
+**Prove it:** a guest can buy, a signed-in user sees their history, and a protected endpoint rejects a request with no token.
+**ADRs:** Cognito vs self-managed auth; token validation at the API vs at the ALB.
+
+## M5 — Performance + decoupling (caching + async)
+**Goal:** hot reads are cached and order processing is asynchronous.
+**Build:** a cache in front of the catalog reads; checkout publishes to SQS; a Lambda worker processes orders; a dead-letter queue for failures.
+**Prove it:** cache hits and misses are observable, checkout returns quickly while the order is processed in the background, the queue drains, and a forced failure lands in the DLQ.
+>>>>>>> origin/main
 **ADRs:** cache strategy; SQS vs EventBridge; worker idempotency.
 
 ## M6 — Observability + security hardening
