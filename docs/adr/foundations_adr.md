@@ -1,6 +1,6 @@
 # Foundations Architecture Decisions
 
-A grouped log of the foundational platform decisions for ShopFlow: the landing zone, the environment model, and the Terraform state backend. Same ADR format (Context, Decision, Consequences) as `0001-record-architecture-decisions.md`. If a decision here is reversed later, I supersede it in place with a dated note rather than deleting it.
+A grouped log of the foundational platform decisions for Curio: the landing zone, the environment model, and the Terraform state backend. Same ADR format (Context, Decision, Consequences) as `0001-record-architecture-decisions.md`. If a decision here is reversed later, I supersede it in place with a dated note rather than deleting it.
 
 ---
 
@@ -9,7 +9,7 @@ A grouped log of the foundational platform decisions for ShopFlow: the landing z
 - **Date:** 2026-11-25
 
 ### Context
-ShopFlow is meant to be a realistic multi-account project. It needs governance, guardrails, and centralized audit logging from the start, not a single hand-managed account.
+Curio is meant to be a realistic multi-account project. It needs governance, guardrails, and centralized audit logging from the start, not a single hand-managed account.
 
 ### Decision
 Use AWS Control Tower for the landing zone. Place the workload accounts (`shopflow-dev`, `stage`, `prod`) under a Workloads OU, enrolled in Control Tower so they are governed automatically. Keep the shared accounts (management, Log Archive, Audit) clean, with no application workloads in them. Rely on the Control Tower organization CloudTrail and the Config aggregator for cross-account logging and compliance, and do not create per-account CloudTrail trails.

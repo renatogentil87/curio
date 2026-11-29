@@ -1,6 +1,6 @@
 # Security Architecture Decisions
 
-A grouped log of security-related decisions for ShopFlow. Each entry uses the ADR format (Context, Decision, Consequences) from `0001-record-architecture-decisions.md`. I keep them in one security file by preference rather than as separate numbered ADRs. If a decision here is reversed later, I supersede it in place with a dated note rather than deleting it.
+A grouped log of security-related decisions for Curio. Each entry uses the ADR format (Context, Decision, Consequences) from `0001-record-architecture-decisions.md`. I keep them in one security file by preference rather than as separate numbered ADRs. If a decision here is reversed later, I supersede it in place with a dated note rather than deleting it.
 
 > Note (2026-11-27): the pipeline moved from GitHub Actions with OIDC to AWS CodePipeline with a CodeBuild service role, because the lab organization blocks external OIDC federation. Where these decisions say "the pipeline deploy role", read it as the CodeBuild service role that assumes the per-account deployer role. The intent of each decision is unchanged.
 
@@ -64,7 +64,7 @@ In prod, additionally restrict mutation to the pipeline role with an SCP, so a n
 - **Date:** 2026-11-25
 
 ### Context
-Control Tower set up IAM Identity Center as the SSO entry point across the ShopFlow accounts. Per SEC-2, all infrastructure changes flow through the pipeline, so human console access exists for visibility rather than routine change. Access is granted by assigning a group to a permission set in an account, and the best practice is to assign groups rather than individual users.
+Control Tower set up IAM Identity Center as the SSO entry point across the Curio accounts. Per SEC-2, all infrastructure changes flow through the pipeline, so human console access exists for visibility rather than routine change. Access is granted by assigning a group to a permission set in an account, and the best practice is to assign groups rather than individual users.
 
 ### Decision
 - One Identity Center identity per person, a single user rather than one per account. Access is granted through groups, never direct user-to-account assignments.
