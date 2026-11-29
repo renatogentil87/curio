@@ -15,15 +15,15 @@ resource "aws_db_subnet_group" "this" {
 
 resource "aws_rds_cluster" "this" {
   cluster_identifier = "${var.environment}-curio"
-  engine = "aurora-postgresql"
-  engine_mode = "provisioned"
-  database_name = "curio"
-  master_username = "admin_curio"
+  engine             = "aurora-postgresql"
+  engine_mode        = "provisioned"
+  database_name      = "curio"
+  master_username    = "admin_curio"
 
   manage_master_user_password = true
-  db_subnet_group_name = aws_db_subnet_group.this.name
-  vpc_security_group_ids = [aws_security_group.aurora.id]
-  storage_encrypted = true
+  db_subnet_group_name        = aws_db_subnet_group.this.name
+  vpc_security_group_ids      = [aws_security_group.aurora.id]
+  storage_encrypted           = true
 
   serverlessv2_scaling_configuration {
     max_capacity = 2
@@ -35,18 +35,18 @@ resource "aws_rds_cluster" "this" {
     prevent_destroy = true
   }
   tags = {
-    "Environment": var.environment
-    "Name": "${var.environment}-curio"
-    "ManagedBy": "Terraform"
+    "Environment" : var.environment
+    "Name" : "${var.environment}-curio"
+    "ManagedBy" : "Terraform"
   }
 }
 
 resource "aws_rds_cluster_instance" "cluster_instances" {
-  count = 1
-  identifier = "${var.environment}-curio-${count.index}"
+  count              = 1
+  identifier         = "${var.environment}-curio-${count.index}"
   cluster_identifier = aws_rds_cluster.this.id
-  instance_class = "db.serverless"
-  engine = aws_rds_cluster.this.engine
+  instance_class     = "db.serverless"
+  engine             = aws_rds_cluster.this.engine
 
   lifecycle {
     prevent_destroy = true
