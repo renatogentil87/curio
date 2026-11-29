@@ -6,15 +6,6 @@ terraform {
     }
   }
 }
-/**
-1. create db_subnet_group
-2. create security_group (+ ingress rule from app SG)
-3. (optional) create cluster_parameter_group
-4. create rds_cluster          ← the "database", with serverlessv2 scaling block
-5. create rds_cluster_instance ← db.serverless compute (1 for dev, 2 for Multi-AZ)
-/**
-
- */
 
 resource "aws_db_subnet_group" "this" {
   name       = "${var.environment}-aurora"
@@ -38,13 +29,14 @@ resource "aws_rds_cluster" "this" {
     max_capacity = 2
     min_capacity = 0.5
   }
+  deletion_protection = true
 
   lifecycle {
     prevent_destroy = true
   }
   tags = {
-    "Environment": "${var.environment}"
-    "Name": "curios-dev"
+    "Environment": var.environment
+    "Name": "${var.environment}-curio"
     "ManagedBy": "Terraform"
   }
 }
@@ -55,6 +47,10 @@ resource "aws_rds_cluster_instance" "cluster_instances" {
   cluster_identifier = aws_rds_cluster.this.id
   instance_class = "db.serverless"
   engine = aws_rds_cluster.this.engine
+
+  lifecycle {
+    prevent_destroy = true
+  }
 }
 
 resource "aws_security_group" "aurora" {
@@ -62,6 +58,9 @@ resource "aws_security_group" "aurora" {
   description = "Aurora PostgreSQL access"
   vpc_id      = var.vpc_id
   tags        = { Name = "${var.environment}-curio-aurora" }
+  lifecycle {
+    prevent_destroy = true
+  }
 }
 
 resource "aws_vpc_security_group_ingress_rule" "postgres" {
@@ -72,6 +71,7 @@ resource "aws_vpc_security_group_ingress_rule" "postgres" {
   from_port                    = 5432
   to_port                      = 5432
   description                  = "PostgreSQL from allowed SG"
+
 }
 
 resource "aws_vpc_security_group_egress_rule" "all" {
