@@ -137,7 +137,7 @@ resource "aws_iam_role_policy" "codepipeline" {
 # One CodeBuild project, reused by every action (ENV + MODE set per action)
 # ----------------------------------------------------------------------------
 resource "aws_codebuild_project" "tf" {
-  name         = "shopflow-terraform"
+  name         = "curio-terraform"
   service_role = aws_iam_role.codebuild.arn
 
   artifacts { type = "CODEPIPELINE" }
@@ -159,7 +159,7 @@ resource "aws_codebuild_project" "tf" {
 # apply action (consumes it). Prod inserts a manual approval between them.
 # ----------------------------------------------------------------------------
 resource "aws_codepipeline" "this" {
-  name          = "shopflow"
+  name          = "curio"
   role_arn      = aws_iam_role.codepipeline.arn
   pipeline_type = "V2"
 

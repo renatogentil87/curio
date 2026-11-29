@@ -1,24 +1,27 @@
-# ShopFlow Architecture
+# Curio Architecture
 
-ShopFlow is a 3-tier e-commerce platform I use to practice solutions architecture and DevOps on AWS. This is the standalone architecture reference for the repository.
+Curio is a course marketplace and learning platform (Udemy-style) that I use to practice solutions architecture and DevOps on AWS. This is the standalone architecture reference for the repository.
 
 ## Tiers
-1. **Web tier.** FastAPI with Jinja2, server-rendered HTML, running on ECS Fargate behind a public Application Load Balancer. It serves the storefront and calls the API.
-2. **App tier.** A FastAPI REST API on ECS Fargate in private subnets, behind an internal ALB. It holds the business logic: catalog, cart, checkout, orders, and users.
-3. **Data tier.** Aurora PostgreSQL Serverless v2 in private subnets, Multi-AZ. It is the transactional store for orders, order items, customers, inventory, and loyalty points.
+1. **Web tier.** FastAPI with Jinja2, server-rendered HTML, running on ECS Fargate behind a public Application Load Balancer. It serves the storefront and the learner and instructor pages, and calls the API.
+2. **App tier.** A FastAPI REST API on ECS Fargate in private subnets, behind an internal ALB. It holds the business logic: catalog, search, cart, checkout, enrollment, content access, assignments, and grading.
+3. **Data tier.** Aurora PostgreSQL Serverless v2 in private subnets, Multi-AZ. It is the transactional store for users, orders, order items, enrollments, assignments, submissions, and grades.
 
 Access between tiers is controlled by security-group references (web SG to internal ALB SG to app SG to database SG), not by CIDR rules. ECS tasks run in private subnets, and the load-balancer target groups use the `ip` target type, which Fargate requires.
 
 ## Data stores
-ShopFlow uses more than one database, each chosen for a specific access pattern. The full reasoning and the interconnection diagram are in `docs/adr/database_adr.md`. In short:
-- **Aurora PostgreSQL:** orders, order items, customers, inventory, loyalty points.
-- **DynamoDB:** the product catalog read by product id, and carts with a TTL.
-- **OpenSearch:** keyword product search, kept in sync from DynamoDB by a stream and a Lambda.
-- **S3 and CloudFront (OAC):** product images.
-- **Cognito:** authentication, for both guest and signed-in shoppers.
+Curio uses more than one database, each chosen for a specific access pattern. The full reasoning and the interconnection diagram are in `docs/adr/database_adr.md`. In short:
+- **Aurora PostgreSQL:** users, orders, order items, enrollments, assignments, submissions, grades.
+- **DynamoDB:** the course catalog read by course id, the cart with a TTL, and per-learner lesson progress.
+- **OpenSearch:** course keyword search, kept in sync from DynamoDB by a stream and a Lambda.
+- **S3 and CloudFront (OAC):** course content and submitted assignment files.
+- **Cognito:** authentication and roles (student, instructor, admin).
+
+## The purchase flow
+A learner adds courses to a cart in DynamoDB. At checkout the app writes an order and its order items to Aurora, and on success creates an enrollment for each purchased course, all in one transaction. Payment is stubbed, so an order is recorded without a real charge. Because the order and the enrollments commit together, a learner is never charged without access and never given access without an order. A free course skips the cart and order and enrolls directly.
 
 ## Supporting services
-- **SQS and Lambda:** asynchronous order processing, so checkout returns quickly.
+- **SQS and Lambda:** asynchronous work such as post-purchase processing and notifications.
 - **Secrets Manager:** database credentials, with rotation.
 - **CloudWatch and X-Ray:** metrics, logs, dashboards, alarms, and tracing.
 - **WAF:** protection at the public edge.
