@@ -66,9 +66,9 @@ phases:
               # CODEBUILD_SOURCE_VERSION is the commit SHA CodePipeline checked out.
               MSG=$(git -C "$CODEBUILD_SRC_DIR" log -1 --pretty=%B 2>/dev/null || echo "")
               if echo "$MSG" | grep -q '\[allow-destroy\]'; then
-                echo "✅ [allow-destroy] found in commit message — destroy permitted."
+                echo "[allow-destroy] found in commit message — destroy permitted."
               else
-                echo "❌ Plan would destroy $DESTROYS resource(s). Add [allow-destroy] to the commit message to proceed."
+                echo "Plan would destroy $DESTROYS resource(s). Add [allow-destroy] to the commit message to proceed."
                 exit 1
               fi
             fi
