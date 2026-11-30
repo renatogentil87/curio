@@ -31,6 +31,7 @@ module "database" {
 }
 
 module "dynamodb" {
+  providers = {aws = aws.dev }
   source   = "../../modules/dynamodb"
   environment = "dev"
 }
