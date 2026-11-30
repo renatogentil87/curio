@@ -24,7 +24,7 @@ resource "aws_dynamodb_table" "course_catalog" {
     type = "S"
   }
   global_secondary_index {
-    hash_key        = "CategoryIndex"
+    hash_key        = "category"
     name            = "category"
     range_key       = "course_id"
     projection_type = "ALL"
