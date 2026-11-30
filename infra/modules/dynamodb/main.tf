@@ -11,6 +11,7 @@ resource "aws_dynamodb_table" "course_catalog" {
   name = "${var.environment}-course-catalog"
   billing_mode = "PAY_PER_REQUEST"
   hash_key = "course_id"
+  range_key = "category"
   stream_enabled = true
   stream_view_type = "NEW_AND_OLD_IMAGES"
 
