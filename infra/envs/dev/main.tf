@@ -29,3 +29,8 @@ module "database" {
   private_subnet_ids = module.network.private_subnet_ids
   allowed_security_group_ids = ["sg-081b654b614c191a5"]
 }
+
+module "dynamodb" {
+  source   = "../../modules/dynamodb"
+  environment = "dev"
+}
