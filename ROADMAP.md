@@ -18,6 +18,7 @@ I build this one milestone at a time. Each milestone is a working slice that I s
 | M5 — Perf + decoupling | ☐ not started | — | — |
 | M6 — Observability + security | ☐ not started | — | — |
 | M7 — Resilience / DR (stretch) | ☐ not started | — | — |
+| M8 — GenAI assistant (stretch) | ☐ not started | — | — |
 
 (Mark ☐ → ◐ in progress → ☑ done, and fill in the PR link and ADR numbers.)
 
@@ -72,6 +73,22 @@ I build this one milestone at a time. Each milestone is a working slice that I s
 **ADRs:** DR pattern (backup-restore vs pilot-light vs warm standby) and its cost trade-off.
 
 ---
+
+## M8 — GenAI assistant (stretch, after the app is fully running)
+
+**Goal:** an "Ask Curio" assistant that answers student questions from the actual course content, helps with challenges, and answers catalog questions, grounded in Curio's own material rather than making things up.
+
+**Build:** a retrieval-augmented generation (RAG) pipeline. Course content from S3 is chunked and turned into embeddings with a Bedrock embeddings model, and the vectors are stored in a vector store. At question time the app embeds the question, retrieves the nearest content chunks, and passes them with the question to a Bedrock text model to write a grounded answer. The app tier orchestrates the whole flow and enforces access (a student only gets answers from courses they can see). Add guardrails (input/output filtering) and cite the source chunks in the answer.
+
+**Vector-store options (decide in an ADR):**
+- Amazon Bedrock Knowledge Bases: managed RAG. Point it at the S3 content bucket; it handles chunking, embeddings, the vector store, and retrieval. Less to build and operate.
+- OpenSearch k-NN index: add a vector index to the OpenSearch cluster already used for keyword search. More control over chunking and retrieval, more to operate.
+
+**Prove it:** a student asks a question and gets an answer grounded in real course content with citations; an out-of-scope question is declined rather than hallucinated; a student cannot get answers from a course they are not enrolled in; cost and latency per question are measured.
+
+**ADRs:** vector store choice (Bedrock Knowledge Bases vs OpenSearch k-NN); which Bedrock models (embeddings + text); chunking strategy; guardrails and prompt-injection handling; how retrieval respects enrollment/authorization; cost controls.
+
+**Note:** this layers on top of a working app (M2 onward) and is a cost-bearing stretch. It is built entirely from public AWS RAG patterns; it is not modeled on any customer's design.
 
 ## Cross-cutting conventions
 - Every milestone is a PR that flows dev → stage → prod through the pipeline, with prod gated.
