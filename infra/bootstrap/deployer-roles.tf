@@ -87,6 +87,12 @@ data "aws_iam_policy_document" "deployer_perms" {
     resources = ["*"]
   }
   statement {
+    sid = "DynamoDBPermissions"
+    effect = "Allow"
+    actions = ["dynamodb:*"]
+    resources = ["*"]
+  }
+  statement {
   sid     = "RdsServiceLinkedRole"
   effect  = "Allow"
   actions = ["iam:CreateServiceLinkedRole"]
