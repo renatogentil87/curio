@@ -45,10 +45,15 @@ module "ecr" {
   vpc_id              = module.network.vpc_id
   private_subnets_ids = module.network.private_subnet_ids
   vpc_cidr = module.network.vpc_cidr
-  depends_on = [aws_iam_service_linked_role.ecs]
+  depends_on = [time_sleep.wait_for_ecs_slr]
 }
 
 resource "aws_iam_service_linked_role" "ecs" {
   provider         = aws.dev
   aws_service_name = "ecs.amazonaws.com"
+}
+
+resource "time_sleep" "wait_for_ecs_slr" {
+  depends_on      = [aws_iam_service_linked_role.ecs]
+  create_duration = "30s"
 }
