@@ -35,3 +35,9 @@ module "dynamodb" {
   source   = "../../modules/dynamodb"
   environment = "dev"
 }
+
+module "ecr"{
+  providers = {aws = aws.dev}
+  source = "../../modules/ecs"
+  environment = "dev"
+}
