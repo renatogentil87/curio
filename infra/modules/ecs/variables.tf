@@ -12,3 +12,18 @@ variable "api_image_url" {
   description = "Full ECR image url indicating tag, eg: <acct>.dkr.ecr.<region>.amazonaws.com/dev-curio-api:<sha>"
   type = string
 }
+
+variable "vpc_cidr" {
+  description = "VPC CIDR"
+  type = string
+}
+
+variable "vpc_id" {
+  description = "vpc id"
+  type = string
+}
+
+variable "private_subnets_ids"{
+  description = "Private Subnet Ids"
+  type = list(string)
+}

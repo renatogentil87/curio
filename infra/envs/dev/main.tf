@@ -36,18 +36,13 @@ module "dynamodb" {
   environment = "dev"
 }
 
-module "ecr"{
-  providers = {aws = aws.dev}
-  source = "../../modules/ecs"
-  environment = "dev"
-  api_image_url = "758373995758.dkr.ecr.ca-central-1.amazonaws.com/dev-curio-api:f1a345e"
-  region = "ca-central-1"
-}
-
-module "alb" {
-  providers = {aws = aws.dev}
-  source = "../../modules/alb"
-  environment = "dev"
-  vpc_id = module.network.vpc_id
-  private_subnet_ids = module.network.private_subnet_ids
+module "ecr" {
+  providers = { aws = aws.dev }
+  source              = "../../modules/ecs"
+  environment         = "dev"
+  api_image_url       = "758373995758.dkr.ecr.ca-central-1.amazonaws.com/dev-curio-api:f1a345e"
+  region              = "ca-central-1"
+  vpc_id              = module.network.vpc_id
+  private_subnets_ids = module.network.private_subnet_ids
+  vpc_cidr = module.network.vpc_cidr
 }
