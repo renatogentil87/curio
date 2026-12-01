@@ -2,10 +2,11 @@ terraform {
   required_providers {
     aws = {
       source  = "hashicorp/aws"
-      version = "6.17.0"
+      version = ">= 5.0"
     }
   }
 }
+
 resource "aws_ecr_repository" "api-curio" {
   name = "${var.environment}-curio-api"
   image_tag_mutability = "IMMUTABLE"
