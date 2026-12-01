@@ -22,7 +22,7 @@ resource "aws_ecr_repository" "api-curio" {
 
 resource "aws_ecr_lifecycle_policy" "api" {
   repository = aws_ecr_repository.api-curio.name
-  policy     = jsondecode({
+  policy     = jsonencode({
     rules = [{
       rulePriority = 1
       description = "Keep last 10 images"
