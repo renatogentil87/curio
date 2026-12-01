@@ -10,10 +10,10 @@ I build this one milestone at a time. Each milestone is a working slice that I s
 ## Status
 | Milestone | Status | PR | ADRs |
 |-----------|--------|----|------|
-| M0 — Delivery spine | ☐ not started | — | — |
-| M1 — Network foundation | ☐ not started | — | — |
+| M0 — Delivery spine | ☑ done | — | pipeline-auth, remote-state, env-model, repo-layout |
+| M1 — Network foundation | ◐ in progress | — | NAT strategy, CIDR plan |
 | M2 — 3-tier skeleton | ☐ not started | — | — |
-| M3 — Data tier | ☐ not started | — | — |
+| M3 — Data tier | ◐ in progress | — | database_adr, dynamodb_adr |
 | M4 — Auth | ☐ not started | — | — |
 | M5 — Perf + decoupling | ☐ not started | — | — |
 | M6 — Observability + security | ☐ not started | — | — |
@@ -21,6 +21,10 @@ I build this one milestone at a time. Each milestone is a working slice that I s
 | M8 — GenAI assistant (stretch) | ☐ not started | — | — |
 
 (Mark ☐ → ◐ in progress → ☑ done, and fill in the PR link and ADR numbers.)
+
+Status notes (set from the build so far — correct if wrong):
+- **M1** is in progress: the dev VPC, subnets, and route tables are up; flow logs and the stage/prod VPCs are still to do.
+- **M3** is in progress: Aurora (7 tables, migrated) and DynamoDB (catalog, cart, progress) are deployed in dev. OpenSearch and the DynamoDB-stream-to-Lambda sync are not built yet, so M3 is not done.
 
 ---
 
@@ -89,6 +93,60 @@ I build this one milestone at a time. Each milestone is a working slice that I s
 **ADRs:** vector store choice (Bedrock Knowledge Bases vs OpenSearch k-NN); which Bedrock models (embeddings + text); chunking strategy; guardrails and prompt-injection handling; how retrieval respects enrollment/authorization; cost controls.
 
 **Note:** this layers on top of a working app (M2 onward) and is a cost-bearing stretch. It is built entirely from public AWS RAG patterns; it is not modeled on any customer's design.
+
+## Feature backlog
+
+The milestones above are the build spine (how the system gets built, in learning
+order). This is the product view: what a user can actually do. A feature cuts across
+milestones, so each one names the milestone that delivers it and the stores it
+touches. Priority is P0 (core marketplace path, the app is not an LMS without it),
+P1 (important, build soon after), P2 (nice to have / stretch).
+
+Mark each feature ☐ / ◐ / ☑ as it ships.
+
+### Discovery
+| ID | Feature | Pri | Milestone | Stores | Status |
+|----|---------|-----|-----------|--------|--------|
+| F1 | Browse catalog (list, by category) | P0 | M2/M3 | DynamoDB | ☐ |
+| F2 | Keyword search | P1 | M3 | OpenSearch | ☐ |
+| F3 | Course detail page + free preview lesson | P0 | M2/M3 | DynamoDB, S3/CloudFront | ☐ |
+
+### Commerce
+| ID | Feature | Pri | Milestone | Stores | Status |
+|----|---------|-----|-----------|--------|--------|
+| F4 | Cart (add/remove, auto-expire) | P0 | M2/M3 | DynamoDB (TTL) | ☐ |
+| F5 | Checkout → order + enrollment (one transaction) | P0 | M3 | Aurora | ☐ |
+| F6 | My courses / enrollments list | P0 | M3 | Aurora | ☐ |
+
+### Identity
+| ID | Feature | Pri | Milestone | Stores | Status |
+|----|---------|-----|-----------|--------|--------|
+| F7 | Sign up / sign in | P0 | M4 | Cognito | ☐ |
+| F8 | Role-based access (student / instructor / admin) | P0 | M4 | Cognito, Aurora | ☐ |
+
+### Learning
+| ID | Feature | Pri | Milestone | Stores | Status |
+|----|---------|-----|-----------|--------|--------|
+| F9 | Lesson player + per-lesson progress | P1 | M2/M3 | DynamoDB | ☐ |
+| F10 | Mark course complete | P1 | M3 | Aurora (enrollments) | ☐ |
+| F11 | Submit assignment | P2 | M3 | S3, Aurora | ☐ |
+| F12 | Grade a submission (instructor) | P2 | M3 | Aurora | ☐ |
+
+### Instructor / Admin
+| ID | Feature | Pri | Milestone | Stores | Status |
+|----|---------|-----|-----------|--------|--------|
+| F13 | Create / edit a course (syncs to search) | P1 | M4 | DynamoDB → Stream → OpenSearch | ☐ |
+| F14 | Admin: manage users and courses | P2 | M4 | Aurora, DynamoDB | ☐ |
+
+### Intelligence (stretch)
+| ID | Feature | Pri | Milestone | Stores | Status |
+|----|---------|-----|-----------|--------|--------|
+| F15 | Ask Curio assistant (answers, challenges, catalog Q&A) | P2 | M8 | Bedrock, vector store | ☐ |
+
+**Suggested first slice (the demoable path):** F1 → F3 → F4 → F5 → F6. That is browse
+a course, see its detail, add to cart, buy it, and see it in "my courses" — the whole
+marketplace loop, before auth or search. F7/F8 (login) come right after so a purchase
+is tied to a real user.
 
 ## Cross-cutting conventions
 - Every milestone is a PR that flows dev → stage → prod through the pipeline, with prod gated.
