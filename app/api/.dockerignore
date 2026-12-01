@@ -1,0 +1,25 @@
+# Keep the Docker build context small and clean. Everything listed here is NOT
+# sent to the Docker daemon or copied into the image. This speeds up builds and,
+# more importantly, keeps secrets and junk OUT of the image.
+#
+# The virtualenv: huge, host-specific, and rebuilt by pip inside the image anyway.
+.venv/
+venv/
+
+# Python caches
+__pycache__/
+*.pyc
+
+# Alembic is a dev/migration tool, not a runtime dependency — its files don't
+# belong in the running API image.
+migrations/
+alembic.ini
+
+# Local env files — NEVER bake these into an image.
+.env
+*.env
+
+# Git and editor noise
+.git/
+.gitignore
+*.md

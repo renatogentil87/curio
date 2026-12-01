@@ -93,6 +93,36 @@ data "aws_iam_policy_document" "deployer_perms" {
     resources = ["*"]
   }
   statement {
+    sid = "ECRPermissions"
+    effect = "Allow"
+    actions = ["ecr:*"]
+    resources = ["*"]
+  }
+  statement {
+    sid = "CloudWatchLogsPermissions"
+    effect = "Allow"
+    actions = ["logs:*"]
+    resources = ["*"]
+  }
+  statement {
+    sid = "ECSPermissions"
+    effect = "Allow"
+    actions = ["ecs:*"]
+    resources = ["*"]
+  }
+  statement {
+    sid = "ELBPermissions"
+    effect = "Allow"
+    actions = ["elasticloadbalancing:*"]
+    resources = ["*"]
+  }
+  statement {
+    sid = "AppAutoScalingPermissions"
+    effect = "Allow"
+    actions = ["application-autoscaling:*"]
+    resources = ["*"]
+  }
+  statement {
   sid     = "RdsServiceLinkedRole"
   effect  = "Allow"
   actions = ["iam:CreateServiceLinkedRole"]

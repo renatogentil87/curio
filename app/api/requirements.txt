@@ -1,0 +1,10 @@
+# Runtime dependencies for the API container.
+#
+# Pinned to exact versions so the image is reproducible: the same requirements
+# file always produces the same image, today or in six months. (These are the
+# dependencies the running app needs. Dev-only tools like Alembic are NOT here —
+# they are not needed at runtime inside the container.)
+#
+# Verify the latest stable versions before building; bump deliberately, not by accident.
+fastapi==0.115.5
+uvicorn[standard]==0.32.1
