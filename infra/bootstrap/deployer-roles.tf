@@ -69,6 +69,7 @@ data "aws_iam_policy_document" "deployer_perms" {
     actions = [
       "iam:CreateRole", "iam:DeleteRole", "iam:GetRole", "iam:TagRole",
       "iam:PutRolePolicy", "iam:DeleteRolePolicy", "iam:GetRolePolicy",
+      "iam:AttachRolePolicy", "iam:DetachRolePolicy",
       "iam:ListRolePolicies", "iam:ListAttachedRolePolicies",
       "iam:PassRole"
     ]
@@ -131,6 +132,20 @@ data "aws_iam_policy_document" "deployer_perms" {
     test     = "StringLike"
     variable = "iam:AWSServiceName"
     values   = ["rds.amazonaws.com"]
+  }
+}
+  statement {
+  sid     = "ElbEcsServiceLinkedRoles"
+  effect  = "Allow"
+  actions = ["iam:CreateServiceLinkedRole"]
+  resources = [
+    "arn:aws:iam::*:role/aws-service-role/elasticloadbalancing.amazonaws.com/AWSServiceRoleForElasticLoadBalancing",
+    "arn:aws:iam::*:role/aws-service-role/ecs.amazonaws.com/AWSServiceRoleForECS",
+  ]
+  condition {
+    test     = "StringLike"
+    variable = "iam:AWSServiceName"
+    values   = ["elasticloadbalancing.amazonaws.com", "ecs.amazonaws.com"]
   }
 }
   statement {
