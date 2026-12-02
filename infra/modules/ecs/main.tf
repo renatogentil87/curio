@@ -89,6 +89,26 @@ resource "aws_iam_role" "curio_task_role" {
   }
 }
 
+resource "aws_iam_role_policy" "task_exec_command" {
+  name = "${var.environment}-curio-api-ecs-exec"
+  role = aws_iam_role.curio_task_role.id
+
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Effect = "Allow"
+      Action = [
+        "ssmmessages:CreateControlChannel",
+        "ssmmessages:CreateDataChannel",
+        "ssmmessages:OpenControlChannel",
+        "ssmmessages:OpenDataChannel"
+      ]
+      Resource = "*"
+    }]
+  })
+}
+
+
 # NOT YET — add when the app actually calls DynamoDB
 # resource "aws_iam_role_policy" "task_dynamodb" {
 #   role = aws_iam_role.task.id
