@@ -172,6 +172,7 @@ resource "aws_codepipeline" "this" {
     name = "Source"
     action {
       name             = "Source"
+      namespace        = "SourceVariables"
       category         = "Source"
       owner            = "AWS"
       provider         = "CodeStarSourceConnection"
@@ -242,9 +243,12 @@ resource "aws_codepipeline" "this" {
       output_artifacts = ["dev_plan"]
       configuration = {
         ProjectName          = aws_codebuild_project.tf.name
-        EnvironmentVariables = jsonencode([{ name = "ENV", value = "dev", type = "PLAINTEXT" }, { name = "MODE", value = "plan", type = "PLAINTEXT" }])
+        EnvironmentVariables = jsonencode([{ name = "ENV", value = "dev", type = "PLAINTEXT" }, { name = "MODE", value = "plan", type = "PLAINTEXT" }, { name = "COMMIT_MESSAGE", value = "#{SourceVariables.CommitMessage}", type = "PLAINTEXT" }])
+
       }
     }
+
+
     action {
       name            = "Apply"
       category        = "Build"
@@ -273,7 +277,8 @@ resource "aws_codepipeline" "this" {
       output_artifacts = ["stage_plan"]
       configuration = {
         ProjectName          = aws_codebuild_project.tf.name
-        EnvironmentVariables = jsonencode([{ name = "ENV", value = "stage", type = "PLAINTEXT" }, { name = "MODE", value = "plan", type = "PLAINTEXT" }])
+        EnvironmentVariables = jsonencode([{ name = "ENV", value = "stage", type = "PLAINTEXT" }, { name = "MODE", value = "plan", type = "PLAINTEXT" }, { name = "COMMIT_MESSAGE", value = "#{SourceVariables.CommitMessage}", type = "PLAINTEXT" }])
+
       }
     }
     action {
@@ -304,7 +309,8 @@ resource "aws_codepipeline" "this" {
       output_artifacts = ["prod_plan"]
       configuration = {
         ProjectName          = aws_codebuild_project.tf.name
-        EnvironmentVariables = jsonencode([{ name = "ENV", value = "prod", type = "PLAINTEXT" }, { name = "MODE", value = "plan", type = "PLAINTEXT" }])
+        EnvironmentVariables = jsonencode([{ name = "ENV", value = "prod", type = "PLAINTEXT" }, { name = "MODE", value = "plan", type = "PLAINTEXT" }, { name = "COMMIT_MESSAGE", value = "#{SourceVariables.CommitMessage}", type = "PLAINTEXT" }])
+
       }
     }
     action {
