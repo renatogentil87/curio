@@ -124,6 +124,11 @@ resource "aws_ecs_task_definition" "api" {
   memory = 512
   execution_role_arn = aws_iam_role.fargate_execution_role.arn
   task_role_arn = aws_iam_role.curio_task_role.arn
+  runtime_platform {
+    operating_system_family = "LINUX"
+    cpu_architecture = "ARM64"
+
+  }
 
   container_definitions = jsonencode([
     {
