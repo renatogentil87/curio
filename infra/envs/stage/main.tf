@@ -20,3 +20,48 @@ module "network" {
   public_subnet_cidrs  = var.public_subnet_cidrs
   private_subnet_cidrs = var.private_subnet_cidrs
 }
+
+module "database" {
+  source = "../../modules/database"
+  providers = { aws = aws.stage}
+  environment = "stage"
+  vpc_id = module.network.vpc_id
+  private_subnet_ids = module.network.private_subnet_ids
+  allowed_security_group_ids = []
+}
+
+module "dynamodb" {
+  providers = {aws = aws.stage }
+  source   = "../../modules/dynamodb"
+  environment = "stage"
+}
+
+module "ecr" {
+  providers = { aws = aws.stage }
+  source              = "../../modules/ecs"
+  environment         = "stage"
+  api_image_url       = "758373995758.dkr.ecr.ca-central-1.amazonaws.com/dev-curio-api:fb1d49a"
+  region              = "ca-central-1"
+  vpc_id              = module.network.vpc_id
+  private_subnets_ids = module.network.private_subnet_ids
+  vpc_cidr            = module.network.vpc_cidr
+  depends_on = [time_sleep.wait_for_ecs_slr]
+  catalog_table_arn  = module.dynamodb.catalog_table_arn
+  catalog_table_name = module.dynamodb.catalog_table_name
+}
+
+resource "aws_iam_service_linked_role" "ecs" {
+  provider         = aws.dev
+  aws_service_name = "ecs.amazonaws.com"
+}
+
+resource "time_sleep" "wait_for_ecs_slr" {
+  depends_on      = [aws_iam_service_linked_role.ecs]
+  create_duration = "30s"
+}
+
+module "s3-videos" {
+  providers = { aws = aws.dev }
+  source = "../../modules/s3"
+  environment = "dev"
+}

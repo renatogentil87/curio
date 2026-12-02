@@ -57,3 +57,6 @@ def get_course(course_id: str):
 @app.get("/health")
 def health():
     return {"status": "ok"}
+
+
+
