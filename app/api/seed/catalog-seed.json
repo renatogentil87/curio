@@ -1,0 +1,65 @@
+{
+  "comment": "Sample catalog data for Curio dev. AI-generated placeholder content for testing only, not accurate training material. Each item's key is course_id (PK) + category (SK), matching the catalog table. image_key / content_key are S3 object keys (placeholders until real content is uploaded). lessons[].free marks the open preview lesson.",
+  "courses": [
+    {
+      "course_id": "c-net-101",
+      "category": "Networking",
+      "title": "AWS Networking Fundamentals",
+      "description": "A tour of the core AWS networking services, from the VPC up to global content delivery. Build a mental model of how traffic moves in and out of AWS.",
+      "price": 59.0,
+      "image_key": "courses/c-net-101/cover.jpg",
+      "instructor": "Curio Staff",
+      "level": "Beginner",
+      "lessons": [
+        { "lesson_id": "l1", "title": "Amazon VPC: your private network", "free": true,  "content_key": "courses/c-net-101/l1-vpc.md" },
+        { "lesson_id": "l2", "title": "AWS Cloud WAN: a global network backbone", "free": false, "content_key": "courses/c-net-101/l2-cloudwan.md" },
+        { "lesson_id": "l3", "title": "Transit Gateway: hub-and-spoke connectivity", "free": false, "content_key": "courses/c-net-101/l3-tgw.md" },
+        { "lesson_id": "l4", "title": "Direct Connect: dedicated links to AWS", "free": false, "content_key": "courses/c-net-101/l4-dx.md" },
+        { "lesson_id": "l5", "title": "Route 53: DNS and traffic routing", "free": false, "content_key": "courses/c-net-101/l5-route53.md" },
+        { "lesson_id": "l6", "title": "AWS PrivateLink: private service access", "free": false, "content_key": "courses/c-net-101/l6-privatelink.md" },
+        { "lesson_id": "l7", "title": "Elastic Load Balancing: spreading traffic", "free": false, "content_key": "courses/c-net-101/l7-elb.md" },
+        { "lesson_id": "l8", "title": "Global Accelerator: anycast front door", "free": false, "content_key": "courses/c-net-101/l8-aga.md" },
+        { "lesson_id": "l9", "title": "CloudFront: content delivery at the edge", "free": false, "content_key": "courses/c-net-101/l9-cloudfront.md" }
+      ]
+    },
+    {
+      "course_id": "c-sec-101",
+      "category": "Security",
+      "title": "AWS Security Fundamentals",
+      "description": "How to see, measure, and improve your security posture on AWS. Covers configuration tracking, findings aggregation, threat detection, and the services that tie them together.",
+      "price": 69.0,
+      "image_key": "courses/c-sec-101/cover.jpg",
+      "instructor": "Curio Staff",
+      "level": "Beginner",
+      "lessons": [
+        { "lesson_id": "l1", "title": "AWS Config: tracking resource configuration", "free": true,  "content_key": "courses/c-sec-101/l1-config.md" },
+        { "lesson_id": "l2", "title": "Security Hub: aggregating findings", "free": false, "content_key": "courses/c-sec-101/l2-securityhub.md" },
+        { "lesson_id": "l3", "title": "GuardDuty: threat detection", "free": false, "content_key": "courses/c-sec-101/l3-guardduty.md" },
+        { "lesson_id": "l4", "title": "IAM: identity and access management", "free": false, "content_key": "courses/c-sec-101/l4-iam.md" },
+        { "lesson_id": "l5", "title": "KMS: encryption key management", "free": false, "content_key": "courses/c-sec-101/l5-kms.md" },
+        { "lesson_id": "l6", "title": "AWS WAF: web application firewall", "free": false, "content_key": "courses/c-sec-101/l6-waf.md" },
+        { "lesson_id": "l7", "title": "Inspector: automated vulnerability scanning", "free": false, "content_key": "courses/c-sec-101/l7-inspector.md" }
+      ]
+    },
+    {
+      "course_id": "c-py-101",
+      "category": "Programming",
+      "title": "Python Fundamentals",
+      "description": "Start writing Python from zero. Variables, the core data structures, and the control flow you need to build real programs.",
+      "price": 39.0,
+      "image_key": "courses/c-py-101/cover.jpg",
+      "instructor": "Curio Staff",
+      "level": "Beginner",
+      "lessons": [
+        { "lesson_id": "l1", "title": "Variables and types", "free": true,  "content_key": "courses/c-py-101/l1-variables.md" },
+        { "lesson_id": "l2", "title": "Strings and formatting", "free": false, "content_key": "courses/c-py-101/l2-strings.md" },
+        { "lesson_id": "l3", "title": "Lists", "free": false, "content_key": "courses/c-py-101/l3-lists.md" },
+        { "lesson_id": "l4", "title": "Sets and tuples", "free": false, "content_key": "courses/c-py-101/l4-sets-tuples.md" },
+        { "lesson_id": "l5", "title": "Dictionaries", "free": false, "content_key": "courses/c-py-101/l5-dicts.md" },
+        { "lesson_id": "l6", "title": "For loops and iteration", "free": false, "content_key": "courses/c-py-101/l6-for-loops.md" },
+        { "lesson_id": "l7", "title": "Conditionals and while loops", "free": false, "content_key": "courses/c-py-101/l7-conditionals.md" },
+        { "lesson_id": "l8", "title": "Functions", "free": false, "content_key": "courses/c-py-101/l8-functions.md" }
+      ]
+    }
+  ]
+}
