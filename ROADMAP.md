@@ -12,7 +12,7 @@ I build this one milestone at a time. Each milestone is a working slice that I s
 |-----------|--------|----|------|
 | M0 — Delivery spine | ☑ done | — | pipeline-auth, remote-state, env-model, repo-layout |
 | M1 — Network foundation | ◐ in progress | — | NAT strategy, CIDR plan |
-| M2 — 3-tier skeleton | ☐ not started | — | — |
+| M2 — 3-tier skeleton | ◐ in progress | — | Fargate vs EC2, ARM64/Graviton |
 | M3 — Data tier | ◐ in progress | — | database_adr, dynamodb_adr |
 | M4 — Auth | ☐ not started | — | — |
 | M5 — Perf + decoupling | ☐ not started | — | — |
@@ -24,7 +24,8 @@ I build this one milestone at a time. Each milestone is a working slice that I s
 
 Status notes (set from the build so far — correct if wrong):
 - **M1** is in progress: the dev VPC, subnets, and route tables are up; flow logs and the stage/prod VPCs are still to do.
-- **M3** is in progress: Aurora (7 tables, migrated) and DynamoDB (catalog, cart, progress) are deployed in dev. OpenSearch and the DynamoDB-stream-to-Lambda sync are not built yet, so M3 is not done.
+- **M2** is in progress: the API tier runs on ECS Fargate (ARM64) behind an internal ALB in dev, serving `/health` and `/courses/{id}` (reads the real DynamoDB catalog). Still to do: the web tier + public ALB (HTTPS/ACM/Route 53), WAF on the public edge, and promotion to stage/prod.
+- **M3** is in progress: Aurora (7 tables, migrated) and DynamoDB (catalog, cart, progress) are deployed in dev, and the catalog is seeded with sample courses. OpenSearch and the DynamoDB-stream-to-Lambda sync are not built yet, so M3 is not done.
 
 ---
 
@@ -107,7 +108,7 @@ Mark each feature ☐ / ◐ / ☑ as it ships.
 ### Discovery
 | ID | Feature | Pri | Milestone | Stores | Status |
 |----|---------|-----|-----------|--------|--------|
-| F1 | Browse catalog (list, by category) | P0 | M2/M3 | DynamoDB | ☐ |
+| F1 | Browse catalog (list, by category) | P0 | M2/M3 | DynamoDB | ◐ |
 | F2 | Keyword search | P1 | M3 | OpenSearch | ☐ |
 | F3 | Course detail page + free preview lesson | P0 | M2/M3 | DynamoDB, S3/CloudFront | ☐ |
 
@@ -147,6 +148,20 @@ Mark each feature ☐ / ◐ / ☑ as it ships.
 a course, see its detail, add to cart, buy it, and see it in "my courses" — the whole
 marketplace loop, before auth or search. F7/F8 (login) come right after so a purchase
 is tied to a real user.
+
+## Delivery-pipeline hardening (backlog)
+
+Improvements to the CI/CD spine (M0), found while building. These are about *how*
+the pipeline works, not about app features. Each is ADR-worthy.
+
+| ID | Improvement | Why | Status |
+|----|-------------|-----|--------|
+| D1 | Post the Terraform plan onto the PR as a merge gate | Today the plan runs in CodeBuild *after* merge, so you review the diff but not the plan. Plan-on-PR means you see exactly what will change before merging — "plan on PR, apply on merge". | ☐ |
+| D2 | Pipeline builds and pushes the container image | Today CodeBuild only runs Terraform; the image is built and pushed by hand, and the task-def image tag is bumped manually (two commits, the SHA chicken-and-egg). A CodeBuild image stage would build, tag by commit SHA, push to ECR, and set the task-def image automatically — a plain `git push` of code would ship it. | ☐ |
+
+Notes:
+- D2 removes the manual rebuild/tag/push/bump loop and the `[allow-destroy]` dance for routine image bumps.
+- Consider also exempting `aws_ecs_task_definition` replacements from the destroy guard (they are always safe) while still catching real destroys (databases, buckets).
 
 ## Cross-cutting conventions
 - Every milestone is a PR that flows dev → stage → prod through the pipeline, with prod gated.

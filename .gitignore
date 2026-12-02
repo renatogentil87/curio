@@ -44,3 +44,7 @@ override.tf.json
 .vscode/
 .DS_Store
 Thumbs.db
+
+#Video training
+*.mp4
+*.mov

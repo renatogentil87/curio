@@ -155,6 +155,12 @@ data "aws_iam_policy_document" "deployer_perms" {
              "kms:ReEncrypt*", "kms:GenerateDataKey*", "kms:ListAliases"]
   resources = ["*"]
 }
+  statement {
+    sid = "S3Permissions"
+    effect = "Allow"
+    actions = ["s3:*"]
+    resources = ["*"]
+  }
 statement {
   sid       = "SecretsForRdsManagedPassword"
   effect    = "Allow"

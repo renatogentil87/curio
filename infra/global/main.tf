@@ -60,4 +60,16 @@ resource "aws_sns_topic" "config_alerts" {
   name = "config-rule-alerts"
 }
 
+resource "aws_config_config_rule" "alb_waf_enabled" {
+  name = "alb-waf-enabled"
+  source {
+    owner             = "AWS"
+    source_identifier = "ALB_WAF_ENABLED"
+  }
+  scope {
+    tag_key                   = "WAFRequired"
+    tag_value                 = "true"
+  }
+}
+
 
