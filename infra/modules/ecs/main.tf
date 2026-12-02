@@ -124,6 +124,7 @@ resource "aws_ecs_task_definition" "api" {
   memory = 512
   execution_role_arn = aws_iam_role.fargate_execution_role.arn
   task_role_arn = aws_iam_role.curio_task_role.arn
+
   runtime_platform {
     operating_system_family = "LINUX"
     cpu_architecture = "ARM64"
@@ -164,7 +165,7 @@ resource "aws_ecs_service" "api" {
   task_definition = aws_ecs_task_definition.api.arn
   desired_count   = 1
   launch_type     = "FARGATE"
-
+  enable_execute_command = true
   network_configuration {
     subnets          = var.private_subnets_ids
     security_groups  = [aws_security_group.api_task.id]
