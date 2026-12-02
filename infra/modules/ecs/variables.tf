@@ -27,3 +27,9 @@ variable "private_subnets_ids"{
   description = "Private Subnet Ids"
   type = list(string)
 }
+
+variable "catalog_table_arn" {
+  description = "catalog_table_arn"
+  type = string
+}
+variable "catalog_table_name" { type = string }

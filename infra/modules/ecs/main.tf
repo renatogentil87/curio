@@ -108,19 +108,25 @@ resource "aws_iam_role_policy" "task_exec_command" {
   })
 }
 
-
-# NOT YET — add when the app actually calls DynamoDB
-# resource "aws_iam_role_policy" "task_dynamodb" {
-#   role = aws_iam_role.task.id
-#   policy = jsonencode({
-#     Version = "2012-10-17"
-#     Statement = [{
-#       Effect   = "Allow"
-#       Action   = ["dynamodb:GetItem", "dynamodb:Query", "dynamodb:BatchGetItem"]
-#       Resource = [<catalog table ARN>, "<catalog table ARN>/index/*"]
-#     }]
-#   })
-# }
+resource "aws_iam_role_policy" "task_catalog_read" {
+  name = "${var.environment}-curio-api-catalog-read"
+  role = aws_iam_role.curio_task_role.id
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Effect = "Allow"
+      Action = [
+        "dynamodb:GetItem",
+        "dynamodb:Query",
+        "dynamodb:BatchGetItem"
+      ]
+      Resource = [
+        var.catalog_table_arn,
+        "${var.catalog_table_arn}/index/*"
+      ]
+    }]
+  })
+}
 
 resource "aws_ecs_cluster" "this" {
   name = "${var.environment}-curio"
@@ -156,7 +162,7 @@ resource "aws_ecs_task_definition" "api" {
       name = "api"
       image = "${var.api_image_url}"
       essential = true
-
+      environment = [{ name = "CATALOG_TABLE", value = var.catalog_table_name }]
       portMappings = [
         {
           containerPort = 8000
