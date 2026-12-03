@@ -1,7 +1,7 @@
 version: 0.2
 
 # One buildspec, reused by every pipeline action. Inputs from the action:
-#   ENV  = dev | stage | prod
+#   ENV  = global | dev | stage | prod
 #   MODE = validate | plan | apply
 #
 #   validate : fmt + validate + checkov + trivy + terraform test  (offline, no state)
@@ -30,13 +30,21 @@ phases:
         fi
   build:
     commands:
-      - cd "infra/envs/${ENV}"
+      # Map ENV to the Terraform stack directory. global is the governance stack.
+      - |
+        case "$ENV" in
+          global)         STACK_DIR="infra/global" ;;
+          dev|stage|prod) STACK_DIR="infra/envs/${ENV}" ;;
+          *) echo "unknown ENV=$ENV (expected global|dev|stage|prod)" && exit 1 ;;
+        esac
+        echo "stack: $STACK_DIR"
+      - cd "$CODEBUILD_SRC_DIR/$STACK_DIR"
       - |
         case "$MODE" in
           validate)
             # offline init: installs providers + modules, no backend/state/creds needed
             terraform init -backend=false -input=false
-            terraform fmt -check -recursive ../..
+            terraform fmt -check -recursive "$CODEBUILD_SRC_DIR/infra"
             terraform validate
             if [ "$SEC_SOFT_FAIL" = "true" ]; then SOFT="--soft-fail"; TRIVY_EXIT=0; else SOFT=""; TRIVY_EXIT=1; fi
             echo "== checkov ==" && checkov -d . --quiet --compact $SOFT

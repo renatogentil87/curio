@@ -21,7 +21,7 @@ resource "aws_cloudwatch_event_bus_policy" "allow_org_putevents" {
       Action    = "events:PutEvents"
       Resource  = aws_cloudwatch_event_bus.config_alerts.arn
       Condition = {
-        StringEquals = { "aws:PrincipalOrgID" = var.organization_id }
+        StringEquals = { "aws:PrincipalOrgID" = local.organization_id }
       }
     }]
   })

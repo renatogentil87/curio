@@ -119,7 +119,7 @@ data "aws_iam_policy_document" "codepipeline_perms" {
   statement {
     sid       = "RunBuilds"
     actions   = ["codebuild:StartBuild", "codebuild:BatchGetBuilds"]
-    resources = [aws_codebuild_project.tf.arn]
+    resources = [aws_codebuild_project.tf.arn, aws_codebuild_project.tf_global.arn]
   }
   statement {
     sid       = "UseGitHubConnection"
@@ -186,9 +186,21 @@ resource "aws_codepipeline" "this" {
       }
     }
   }
-
   stage {
     name = "Test"
+    action {
+      name            = "Validate-Global"
+      category        = "Build"
+      owner           = "AWS"
+      provider        = "CodeBuild"
+      version         = "1"
+      run_order       = 1
+      input_artifacts = ["source"]
+      configuration = {
+        ProjectName          = aws_codebuild_project.tf_global.name
+        EnvironmentVariables = jsonencode([{ name = "ENV", value = "global", type = "PLAINTEXT" }, { name = "MODE", value = "validate", type = "PLAINTEXT" }])
+      }
+    }
     action {
       name            = "Validate-Dev"
       category        = "Build"
@@ -202,6 +214,7 @@ resource "aws_codepipeline" "this" {
         EnvironmentVariables = jsonencode([{ name = "ENV", value = "dev", type = "PLAINTEXT" }, { name = "MODE", value = "validate", type = "PLAINTEXT" }])
       }
     }
+
     action {
       name            = "Validate-Stage"
       category        = "Build"
@@ -229,7 +242,44 @@ resource "aws_codepipeline" "this" {
       }
     }
   }
-
+  stage {
+    name = "Deploy-Global"
+    action {
+      name             = "Plan"
+      category         = "Build"
+      owner            = "AWS"
+      provider         = "CodeBuild"
+      version          = "1"
+      run_order        = 1
+      input_artifacts  = ["source"]
+      output_artifacts = ["global_plan"]
+      configuration = {
+        ProjectName          = aws_codebuild_project.tf_global.name
+        EnvironmentVariables = jsonencode([{ name = "ENV", value = "global", type = "PLAINTEXT" }, { name = "MODE", value = "plan", type = "PLAINTEXT" }, { name = "COMMIT_MESSAGE", value = "#{SourceVariables.CommitMessage}", type = "PLAINTEXT" }])
+      }
+    }
+    action {
+      name      = "Approve"
+      category  = "Approval"
+      owner     = "AWS"
+      provider  = "Manual"
+      version   = "1"
+      run_order = 2
+    }
+    action {
+      name            = "Apply"
+      category        = "Build"
+      owner           = "AWS"
+      provider        = "CodeBuild"
+      version         = "1"
+      run_order       = 3
+      input_artifacts = ["global_plan"]
+      configuration = {
+        ProjectName          = aws_codebuild_project.tf_global.name
+        EnvironmentVariables = jsonencode([{ name = "ENV", value = "global", type = "PLAINTEXT" }, { name = "MODE", value = "apply", type = "PLAINTEXT" }])
+      }
+    }
+  }
   stage {
     name = "Deploy-Dev"
     action {
@@ -247,8 +297,6 @@ resource "aws_codepipeline" "this" {
 
       }
     }
-
-
     action {
       name            = "Apply"
       category        = "Build"
@@ -340,4 +388,182 @@ resource "aws_codepipeline" "this" {
 output "codebuild_role_arn" {
   description = "Trusted by the spoke deployer roles (see bootstrap/deployer-roles.tf)."
   value       = aws_iam_role.codebuild.arn
+}
+
+# ----------------------------------------------------------------------------
+# Governance CodeBuild role (runs infra/global only). Kept separate from
+# shopflow-codebuild so the dev/stage/prod jobs cannot change governance.
+# ----------------------------------------------------------------------------
+
+locals {
+  acct  = data.aws_caller_identity.current.account_id
+  state = "arn:aws:s3:::${var.state_bucket_name}"
+}
+
+
+resource "aws_iam_role" "governance_codebuild" {
+  name               = var.governance_codebuild_role_name
+  assume_role_policy = data.aws_iam_policy_document.codebuild_assume.json
+}
+
+
+data "aws_iam_policy_document" "governance_codebuild_perms" {
+  # CodeBuild's own build logs
+  statement {
+    sid       = "BuildLogs"
+    actions   = ["logs:CreateLogGroup", "logs:CreateLogStream", "logs:PutLogEvents"]
+    resources = ["arn:aws:logs:${var.region}:${local.acct}:log-group:/aws/codebuild/*"]
+  }
+
+  # Pipeline artifacts (source in, tfplan out/in)
+  statement {
+    sid       = "Artifacts"
+    actions   = ["s3:GetObject", "s3:GetObjectVersion", "s3:PutObject", "s3:GetBucketLocation", "s3:ListBucket"]
+    resources = [aws_s3_bucket.artifacts.arn, "${aws_s3_bucket.artifacts.arn}/*"]
+  }
+
+  # Global's own state file only, not the env state keys
+  statement {
+    sid       = "GlobalStateObject"
+    actions   = ["s3:GetObject", "s3:PutObject", "s3:DeleteObject"]
+    resources = ["${local.state}/env/global/*"]
+  }
+
+  # Global manages the state bucket itself, so refresh reads all its config
+  statement {
+    sid       = "StateBucketConfig"
+    actions   = ["s3:ListBucket", "s3:Get*", "s3:PutBucketVersioning", "s3:PutBucketTagging"]
+    resources = [local.state]
+  }
+
+  # Seed parameters (account IDs, org ID)
+  statement {
+    sid     = "SeedParams"
+    actions = ["ssm:GetParameter", "ssm:GetParameters"]
+    resources = [
+      "arn:aws:ssm:${var.region}:${local.acct}:parameter/shopflow/accounts/*",
+      "arn:aws:ssm:${var.region}:${local.acct}:parameter/curio/accounts/*",
+    ]
+  }
+
+  # Org Config rules. Config rule ARNs carry generated IDs, so Resource "*".
+  statement {
+    sid = "ConfigRules"
+    actions = [
+      "config:PutOrganizationConfigRule",
+      "config:DeleteOrganizationConfigRule",
+      "config:DescribeOrganizationConfigRules",
+      "config:DescribeOrganizationConfigRuleStatuses",
+      "config:GetOrganizationConfigRuleDetailedStatus",
+      "config:PutConfigRule",
+      "config:DeleteConfigRule",
+      "config:DescribeConfigRules",
+      "config:TagResource",
+      "config:UntagResource",
+      "config:ListTagsForResource",
+    ]
+    resources = ["*"]
+  }
+
+  # Org reads that Config org rules call behind the scenes (verify in CloudTrail)
+  statement {
+    sid = "OrgReadForConfig"
+    actions = [
+      "organizations:DescribeOrganization",
+      "organizations:ListAccounts",
+      "organizations:ListAWSServiceAccessForOrganization",
+      "organizations:ListDelegatedAdministrators",
+    ]
+    resources = ["*"]
+  }
+
+  # Central alert bus, its policy, rule and target
+  statement {
+    sid     = "CentralAlertBus"
+    actions = ["events:*"]
+    resources = [
+      "arn:aws:events:${var.region}:${local.acct}:event-bus/shopflow-config-alerts",
+      "arn:aws:events:${var.region}:${local.acct}:rule/shopflow-config-alerts/*",
+    ]
+  }
+
+  # Alert topic, policy, subscription
+  statement {
+    sid     = "AlertTopic"
+    actions = ["sns:*"]
+    resources = [
+      "arn:aws:sns:${var.region}:${local.acct}:config-rule-alerts",
+      "arn:aws:sns:${var.region}:${local.acct}:config-rule-alerts:*",
+    ]
+  }
+
+  # Hosted zone + query logging. CreateHostedZone has no resource-level scoping.
+  statement {
+    sid       = "Route53"
+    actions   = ["route53:*"]
+    resources = ["*"]
+  }
+
+  # Route 53 query log group (must live in us-east-1)
+  statement {
+    sid     = "Route53LogGroup"
+    actions = ["logs:*"]
+    resources = [
+      "arn:aws:logs:us-east-1:${local.acct}:log-group:/aws/route53/*",
+      "arn:aws:logs:us-east-1:${local.acct}:log-group:/aws/route53/*:*",
+    ]
+  }
+
+  # Log resource policies and DescribeLogGroups are account-level, no ARN to scope
+  statement {
+    sid = "LogAccountLevel"
+    actions = [
+      "logs:PutResourcePolicy",
+      "logs:DeleteResourcePolicy",
+      "logs:DescribeResourcePolicies",
+      "logs:DescribeLogGroups",
+    ]
+    resources = ["*"]
+  }
+
+  # spoke-alerting.tf deploys into dev/stage/prod through the deployer roles
+  statement {
+    sid       = "AssumeSpokeDeployers"
+    actions   = ["sts:AssumeRole"]
+    resources = local.deployer_role_arns
+  }
+
+  # Guardrail: the pipeline can never delete the bucket holding all state
+  statement {
+    sid       = "DenyStateBucketDelete"
+    effect    = "Deny"
+    actions   = ["s3:DeleteBucket", "s3:DeleteBucketPolicy", "s3:PutBucketPolicy"]
+    resources = [local.state]
+  }
+}
+
+
+resource "aws_iam_role_policy" "governance_codebuild" {
+  name   = "governance-codebuild-perms"
+  role   = aws_iam_role.governance_codebuild.id
+  policy = data.aws_iam_policy_document.governance_codebuild_perms.json
+}
+
+
+resource "aws_codebuild_project" "tf_global" {
+  name         = "curio-terraform-global"
+  service_role = aws_iam_role.governance_codebuild.arn
+
+  artifacts { type = "CODEPIPELINE" }
+
+  environment {
+    compute_type = "BUILD_GENERAL1_SMALL"
+    image        = "aws/codebuild/amazonlinux-x86_64-standard:5.0"
+    type         = "LINUX_CONTAINER"
+  }
+
+  source {
+    type      = "CODEPIPELINE"
+    buildspec = "buildspec.yml"
+  }
 }
