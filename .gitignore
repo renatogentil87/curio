@@ -48,3 +48,5 @@ Thumbs.db
 #Video training
 *.mp4
 *.mov
+# Private working context (never publish)
+PROJECT-CONTEXT.md
