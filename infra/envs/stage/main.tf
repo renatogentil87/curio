@@ -39,5 +39,5 @@ module "dynamodb" {
 module "s3-videos" {
   providers = { aws = aws.stage }
   source = "../../modules/s3"
-  environment = "dev"
+  environment = "stage"
 }
