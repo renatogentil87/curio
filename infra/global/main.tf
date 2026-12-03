@@ -67,9 +67,8 @@ resource "aws_config_config_rule" "alb_waf_enabled" {
     source_identifier = "ALB_WAF_ENABLED"
   }
   scope {
-    tag_key                   = "WAFRequired"
-    tag_value                 = "true"
+    tag_key   = "WAFRequired"
+    tag_value = "true"
   }
 }
-
 
