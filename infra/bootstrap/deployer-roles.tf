@@ -19,6 +19,8 @@ data "aws_iam_policy_document" "deployer_trust" {
       type = "AWS"
       identifiers = [
         "arn:aws:iam::${data.aws_caller_identity.current.account_id}:role/shopflow-codebuild",
+        "arn:aws:iam::${data.aws_caller_identity.current.account_id}:role/curio-governance-codebuild",
+
       ]
     }
   }
@@ -82,91 +84,91 @@ data "aws_iam_policy_document" "deployer_perms" {
     resources = ["*"]
   }
   statement {
-    sid = "RDSPermissions"
-    effect = "Allow"
-    actions = ["rds:*"]
+    sid       = "RDSPermissions"
+    effect    = "Allow"
+    actions   = ["rds:*"]
     resources = ["*"]
   }
   statement {
-    sid = "DynamoDBPermissions"
-    effect = "Allow"
-    actions = ["dynamodb:*"]
+    sid       = "DynamoDBPermissions"
+    effect    = "Allow"
+    actions   = ["dynamodb:*"]
     resources = ["*"]
   }
   statement {
-    sid = "ECRPermissions"
-    effect = "Allow"
-    actions = ["ecr:*"]
+    sid       = "ECRPermissions"
+    effect    = "Allow"
+    actions   = ["ecr:*"]
     resources = ["*"]
   }
   statement {
-    sid = "CloudWatchLogsPermissions"
-    effect = "Allow"
-    actions = ["logs:*"]
+    sid       = "CloudWatchLogsPermissions"
+    effect    = "Allow"
+    actions   = ["logs:*"]
     resources = ["*"]
   }
   statement {
-    sid = "ECSPermissions"
-    effect = "Allow"
-    actions = ["ecs:*"]
+    sid       = "ECSPermissions"
+    effect    = "Allow"
+    actions   = ["ecs:*"]
     resources = ["*"]
   }
   statement {
-    sid = "ELBPermissions"
-    effect = "Allow"
-    actions = ["elasticloadbalancing:*"]
+    sid       = "ELBPermissions"
+    effect    = "Allow"
+    actions   = ["elasticloadbalancing:*"]
     resources = ["*"]
   }
   statement {
-    sid = "AppAutoScalingPermissions"
-    effect = "Allow"
-    actions = ["application-autoscaling:*"]
+    sid       = "AppAutoScalingPermissions"
+    effect    = "Allow"
+    actions   = ["application-autoscaling:*"]
     resources = ["*"]
   }
   statement {
-  sid     = "RdsServiceLinkedRole"
-  effect  = "Allow"
-  actions = ["iam:CreateServiceLinkedRole"]
-  resources = ["arn:aws:iam::*:role/aws-service-role/rds.amazonaws.com/AWSServiceRoleForRDS"]
-  condition {
-    test     = "StringLike"
-    variable = "iam:AWSServiceName"
-    values   = ["rds.amazonaws.com"]
+    sid       = "RdsServiceLinkedRole"
+    effect    = "Allow"
+    actions   = ["iam:CreateServiceLinkedRole"]
+    resources = ["arn:aws:iam::*:role/aws-service-role/rds.amazonaws.com/AWSServiceRoleForRDS"]
+    condition {
+      test     = "StringLike"
+      variable = "iam:AWSServiceName"
+      values   = ["rds.amazonaws.com"]
+    }
   }
-}
   statement {
-  sid     = "ElbEcsServiceLinkedRoles"
-  effect  = "Allow"
-  actions = ["iam:CreateServiceLinkedRole"]
-  resources = [
-    "arn:aws:iam::*:role/aws-service-role/elasticloadbalancing.amazonaws.com/AWSServiceRoleForElasticLoadBalancing",
-    "arn:aws:iam::*:role/aws-service-role/ecs.amazonaws.com/AWSServiceRoleForECS",
-  ]
-  condition {
-    test     = "StringLike"
-    variable = "iam:AWSServiceName"
-    values   = ["elasticloadbalancing.amazonaws.com", "ecs.amazonaws.com"]
+    sid     = "ElbEcsServiceLinkedRoles"
+    effect  = "Allow"
+    actions = ["iam:CreateServiceLinkedRole"]
+    resources = [
+      "arn:aws:iam::*:role/aws-service-role/elasticloadbalancing.amazonaws.com/AWSServiceRoleForElasticLoadBalancing",
+      "arn:aws:iam::*:role/aws-service-role/ecs.amazonaws.com/AWSServiceRoleForECS",
+    ]
+    condition {
+      test     = "StringLike"
+      variable = "iam:AWSServiceName"
+      values   = ["elasticloadbalancing.amazonaws.com", "ecs.amazonaws.com"]
+    }
   }
-}
   statement {
-  sid     = "KmsForRds"
-  effect  = "Allow"
-  actions = ["kms:CreateGrant", "kms:DescribeKey", "kms:Encrypt", "kms:Decrypt",
-             "kms:ReEncrypt*", "kms:GenerateDataKey*", "kms:ListAliases"]
-  resources = ["*"]
-}
-  statement {
-    sid = "S3Permissions"
+    sid    = "KmsForRds"
     effect = "Allow"
-    actions = ["s3:*"]
+    actions = ["kms:CreateGrant", "kms:DescribeKey", "kms:Encrypt", "kms:Decrypt",
+    "kms:ReEncrypt*", "kms:GenerateDataKey*", "kms:ListAliases"]
     resources = ["*"]
   }
-statement {
-  sid       = "SecretsForRdsManagedPassword"
-  effect    = "Allow"
-  actions   = ["secretsmanager:*"]
-  resources = ["*"]
-}
+  statement {
+    sid       = "S3Permissions"
+    effect    = "Allow"
+    actions   = ["s3:*"]
+    resources = ["*"]
+  }
+  statement {
+    sid       = "SecretsForRdsManagedPassword"
+    effect    = "Allow"
+    actions   = ["secretsmanager:*"]
+    resources = ["*"]
+  }
 
 }
 
@@ -209,3 +211,6 @@ resource "aws_iam_role_policy" "deployer_prod" {
   role     = aws_iam_role.deployer_prod.id
   policy   = data.aws_iam_policy_document.deployer_perms.json
 }
+
+
+

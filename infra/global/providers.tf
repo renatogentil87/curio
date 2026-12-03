@@ -16,7 +16,7 @@ provider "aws" {
   alias  = "dev"
   region = var.region
   assume_role {
-    role_arn = var.spoke_deploy_role_arns["dev"]
+    role_arn = local.spoke_deploy_role_arns["dev"]
   }
 }
 
@@ -24,7 +24,7 @@ provider "aws" {
   alias  = "stage"
   region = var.region
   assume_role {
-    role_arn = var.spoke_deploy_role_arns["stage"]
+    role_arn = local.spoke_deploy_role_arns["stage"]
   }
 }
 
@@ -32,7 +32,7 @@ provider "aws" {
   alias  = "prod"
   region = var.region
   assume_role {
-    role_arn = var.spoke_deploy_role_arns["prod"]
+    role_arn = local.spoke_deploy_role_arns["prod"]
   }
 }
 

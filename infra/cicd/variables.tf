@@ -44,3 +44,9 @@ variable "deployer_role_name" {
   type        = string
   default     = "shopflow-governance-deployer"
 }
+
+variable "governance_codebuild_role_name" {
+  description = "CodeBuild service role for the global (governance) stack."
+  type        = string
+  default     = "curio-governance-codebuild"
+}

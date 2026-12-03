@@ -10,28 +10,22 @@ variable "region" {
   default     = "ca-central-1"
 }
 
-# Role ARN in EACH spoke account that this stack assumes to deploy the spoke
-# forwarder. YOU MUST FILL THESE IN (e.g. in a terraform.tfvars, not committed).
-#
-# Which role?
-#   - Quick start: Control Tower creates "AWSControlTowerExecution" in every
-#     enrolled member account. It is assumable by the MANAGEMENT account (so you'd
-#     run this stack from management if you use it) and is broad / not least-priv.
-#   - Proper: create a dedicated least-privilege deploy role in each spoke that your
-#     running identity can assume, and put its ARN here.
-#
-# Example: { dev = "arn:aws:iam::<DEV_ID>:role/AWSControlTowerExecution", ... }
-variable "spoke_deploy_role_arns" {
-  description = "Map of env (dev/stage/prod) -> IAM role ARN to assume in each spoke account."
-  type        = map(string)
-  # no default on purpose — provide dev/stage/prod ARNs yourself
+# Name of the deploy role in each spoke (created by infra/bootstrap). The spoke
+# account IDs come from SSM (see ssm.tf), so no ARNs live in this repo.
+variable "deployer_role_name" {
+  description = "Name of the per-spoke deployer role this stack assumes."
+  type        = string
+  default     = "shopflow-governance-deployer"
 }
 
-# Your AWS Organizations ID (format o-xxxxxxxxxx). Used to scope the central event
-# bus policy so only accounts in YOUR org can forward events to it.
-variable "organization_id" {
-  description = "AWS Organizations ID (o-xxxxxxxxxx) for the event-bus policy condition."
+# SSM parameter (central account) holding the AWS Organizations ID. The ID scopes
+# the central event bus policy so only accounts in the org can forward events.
+# The parameter is created by hand. Must stay under /curio/accounts/ so the
+# curio-governance-codebuild role can read it (infra/cicd SeedParams statement).
+variable "organization_id_param_name" {
+  description = "SSM parameter name that holds the Organizations ID (o-xxxxxxxxxx)."
   type        = string
+  default     = "/curio/accounts/org-id"
 }
 
 variable "domain_name" {

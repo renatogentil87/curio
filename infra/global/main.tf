@@ -71,4 +71,3 @@ resource "aws_config_config_rule" "alb_waf_enabled" {
     tag_value = "true"
   }
 }
-
