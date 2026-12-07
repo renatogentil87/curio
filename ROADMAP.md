@@ -27,6 +27,118 @@ Status notes (set from the build so far — correct if wrong):
 - **M2** is in progress: the API tier runs on ECS Fargate (ARM64) behind an internal ALB in dev, serving `/health` and `/courses/{id}` (reads the real DynamoDB catalog). Still to do: the web tier + public ALB (HTTPS/ACM/Route 53), WAF on the public edge, and promotion to stage/prod.
 - **M3** is in progress: Aurora (7 tables, migrated) and DynamoDB (catalog, cart, progress) are deployed in dev, and the catalog is seeded with sample courses. OpenSearch and the DynamoDB-stream-to-Lambda sync are not built yet, so M3 is not done.
 
+## Build path (step by step)
+
+This is the order I build things in. Each step is small enough to be one or two PRs.
+Milestones (M0 to M8) group the steps; the milestone sections further down hold the
+goals, proof checks and ADRs for each group.
+
+Mark each step ☐ → ◐ → ☑ as it ships.
+
+Two rules apply to every step:
+- After each block, promote it to stage and then prod. A block is done only when all
+  three environments pass.
+- A new AWS service means new `deployer_perms` in `infra/bootstrap` first (grant then
+  use). The "Expect" lines list what each step will need.
+
+### Block A: Foundations (M0, M1)
+1. ☑ Pipeline, remote state, accounts, spoke deployer roles.
+2. ☑ Dev network: VPC, subnets in 2 AZs, VPC endpoints, no NAT.
+3. ◐ Global stack in the pipeline (Deploy-Global, own CodeBuild role, manual approval).
+   Done when the pipeline creates the hosted zone. Plan: `GLOBAL-PIPELINE-PLAN.md`.
+
+### Block B: Data and API (M3 part, M2 part)
+4. ☑ Aurora Serverless v2 and the Alembic schema (7 tables).
+5. ☑ DynamoDB tables (catalog, cart, progress) and the catalog seed.
+6. ☑ S3 video bucket.
+7. ☑ API on ECS behind the internal ALB: `/health` and `/courses/{id}`.
+8. ☐ API `GET /courses` and `GET /courses?category=` (Query on the category GSI).
+   Fix the seed `content_key` values to match the S3 objects here.
+   Done when the list returns the 3 seeded courses.
+
+### Block C: Public edge and web tier (M2)
+9. ◐ Route 53: `curio.tools` zone, the imported parent zone, and the NS delegation.
+   Done when `dig NS curio.tools.rrdog.people.aws.dev` returns the 4 name servers.
+10. ☐ ACM certificate for `dev.curio.tools...` in ca-central-1 (dev account),
+    DNS-validated in the central zone.
+    Decision (ADR): who writes the validation record, the CodeBuild role or a scoped
+    cross-account role.
+    Expect: `acm:*` in `deployer_perms`.
+11. ☐ Public ALB: HTTPS 443 with the certificate, 80 redirects to 443, alias record
+    `dev.curio.tools...`, tag `WAFRequired=true`.
+12. ☐ WAF web ACL with AWS managed rule groups, attached to the public ALB. Scope the
+    org Config rule by tag.
+    Expect: `wafv2:*`.
+13. ☐ Web tier: FastAPI + Jinja2 app, ARM64 Dockerfile, ECR repo, ECS service and
+    target group. `API_BASE_URL` passed as an env var. SG rule from the web task SG
+    to the internal ALB SG on 80.
+    Decide first whether `modules/ecs` can serve two services.
+    Done when `https://dev.curio.tools...` shows the catalog from the API.
+14. ☐ Pipeline D2: CodeBuild builds and pushes both images.
+
+### Block D: Identity and commerce (M3, M4)
+15. ☐ Cart: `GET`/`POST`/`DELETE /cart` on the DynamoDB cart table (TTL), and a cart
+    page. Keyed by a session ID until step 17.
+    Expect: task role Put, Delete and Query on the cart table ARN.
+16. ☐ Cognito: user pool, app client, managed login, groups student / instructor /
+    admin. Registration and sign-in in the web tier.
+    Expect: `cognito-idp:*`. ADR: Cognito vs self-managed auth.
+17. ☐ API auth: validate the JWT and read the groups. Cart keyed by the Cognito `sub`.
+    With no NAT, the API cannot fetch the JWKS from the public Cognito endpoint.
+    Options: a Cognito interface endpoint (verify PrivateLink support), validate in
+    the web tier, or ALB authentication. ADR.
+18. ☐ Checkout: one Aurora transaction writes `orders`, `order_items` and
+    `enrollments`, then the cart is cleared.
+    Expect:
+    - psycopg in the API;
+    - a Secrets Manager interface endpoint (not in the current endpoint list);
+    - `secretsmanager:GetSecretValue` on the Aurora secret for the task role;
+    - an Aurora SG rule allowing the API task SG.
+
+    Done when a purchase creates the rows and empties the cart, and a forced failure
+    rolls everything back.
+19. ☐ My courses: `GET /me/enrollments` from Aurora, and a page.
+
+### Block E: Learning and instructors (M3)
+20. ☐ CloudFront with OAC in front of the video bucket (certificate in us-east-1).
+    The free preview lesson uses a public URL. Paid lessons use signed URLs that the
+    API issues only to enrolled users, with the signing key in Secrets Manager.
+    Expect: `cloudfront:*`. ADR: signed URLs vs signed cookies.
+21. ☐ Lesson player and progress: `PUT /progress` writes the progress table, `GET`
+    returns the course's percent complete, and "mark complete" updates
+    `enrollments.status`.
+22. ☐ Instructor: create and edit a course (instructor group only), written to the
+    catalog. Videos upload through an S3 presigned PUT.
+    Expect: task role `PutItem` on the catalog and `s3:PutObject` on `courses/*`.
+
+### Block F: Search and async (rest of M3, M5)
+23. ☐ Search: OpenSearch, a Lambda on the catalog stream that indexes courses, and
+    `GET /search`. ADR: VPC domain vs Serverless.
+24. ☐ After checkout: SQS, a Lambda worker, and a DLQ.
+    Expect: an SQS interface endpoint.
+25. ☐ A cache in front of catalog reads.
+
+### Block G: Operate (M6, M7)
+26. ☐ Flow logs, dashboards, alarms, tracing, GuardDuty, secret rotation.
+27. ☐ Autoscaling, a load test, and a DR runbook with a restore I have actually run.
+
+### Block H: AI (M8)
+28. ☐ Ask Curio: a Bedrock Knowledge Base on course content in S3, `POST /ask`
+    filtered by enrollment, guardrails, citations.
+    Expect: Bedrock runtime interface endpoints and `bedrock:*`.
+
+### Anytime track
+- D1: Terraform plan on the PR as a merge gate.
+- Remove the bastion SG from `allowed_security_group_ids` in `envs/dev/main.tf`.
+- Fix the DynamoDB tag typos.
+- Branch protection on `main`, and `CODEOWNERS` for `infra/global`, `infra/bootstrap`,
+  `infra/cicd`.
+
+### Note on the no-NAT design
+Private tasks reach AWS only through VPC endpoints. Steps 17, 18, 24 and 28 each need
+a new interface endpoint, at roughly $7-8 a month per AZ per endpoint. At some point,
+compare that cost against a NAT gateway and record the decision in an ADR.
+
 ---
 
 ## M0 — Delivery spine (walking skeleton)
@@ -97,57 +209,29 @@ Status notes (set from the build so far — correct if wrong):
 
 ## Feature backlog
 
-The milestones above are the build spine (how the system gets built, in learning
-order). This is the product view: what a user can actually do. A feature cuts across
-milestones, so each one names the milestone that delivers it and the stores it
-touches. Priority is P0 (core marketplace path, the app is not an LMS without it),
-P1 (important, build soon after), P2 (nice to have / stretch).
+The build path above is how the system gets built. This is the product view: what a
+user can actually do, and which build steps deliver it. Priority is P0 (core
+marketplace path), P1 (important, soon after), P2 (stretch).
 
 Mark each feature ☐ / ◐ / ☑ as it ships.
 
-### Discovery
-| ID | Feature | Pri | Milestone | Stores | Status |
-|----|---------|-----|-----------|--------|--------|
-| F1 | Browse catalog (list, by category) | P0 | M2/M3 | DynamoDB | ◐ |
-| F2 | Keyword search | P1 | M3 | OpenSearch | ☐ |
-| F3 | Course detail page + free preview lesson | P0 | M2/M3 | DynamoDB, S3/CloudFront | ☐ |
+| ID | Feature | What a user can do | Pri | Stores | Build steps | Status |
+|----|---------|--------------------|-----|--------|-------------|--------|
+| F1 | Browse and course detail | See the catalog, filter by category, open a course | P0 | DynamoDB | 7, 8, 13 | ◐ |
+| F2 | User registration | Sign up, sign in, get a role (student / instructor / admin) | P0 | Cognito | 16, 17 | ☐ |
+| F3 | Cart | Add and remove courses; the cart expires on its own | P0 | DynamoDB (TTL) | 15, then 17 | ☐ |
+| F4 | Purchase a course | Check out; an order and enrollments are written in one transaction | P0 | Aurora | 18 | ☐ |
+| F5 | Purchased courses | See "My courses" | P0 | Aurora | 19 | ☐ |
+| F6 | Watch lessons | Free preview for everyone, paid lessons only when enrolled | P1 | S3, CloudFront | 20 | ☐ |
+| F7 | Course progression and status | Progress per lesson, percent complete, mark a course complete | P1 | DynamoDB, Aurora | 21 | ☐ |
+| F8 | Instructor creates courses | Create and edit a course, upload lesson videos | P1 | DynamoDB, S3 | 22, then 23 | ☐ |
+| F9 | Search | Keyword search across courses | P1 | OpenSearch | 23 | ☐ |
+| F10 | Ask Curio AI assistant | Ask about course content and the catalog; answers come only from courses I can see | P2 | Bedrock, vector store | 28 | ☐ |
+| F11 | Assignments and grading | Submit an assignment; the instructor grades it | P2 | S3, Aurora | after 22 (schema exists) | ☐ |
+| F12 | Admin | Manage users and courses | P2 | Cognito, Aurora, DynamoDB | after 22 | ☐ |
 
-### Commerce
-| ID | Feature | Pri | Milestone | Stores | Status |
-|----|---------|-----|-----------|--------|--------|
-| F4 | Cart (add/remove, auto-expire) | P0 | M2/M3 | DynamoDB (TTL) | ☐ |
-| F5 | Checkout → order + enrollment (one transaction) | P0 | M3 | Aurora | ☐ |
-| F6 | My courses / enrollments list | P0 | M3 | Aurora | ☐ |
-
-### Identity
-| ID | Feature | Pri | Milestone | Stores | Status |
-|----|---------|-----|-----------|--------|--------|
-| F7 | Sign up / sign in | P0 | M4 | Cognito | ☐ |
-| F8 | Role-based access (student / instructor / admin) | P0 | M4 | Cognito, Aurora | ☐ |
-
-### Learning
-| ID | Feature | Pri | Milestone | Stores | Status |
-|----|---------|-----|-----------|--------|--------|
-| F9 | Lesson player + per-lesson progress | P1 | M2/M3 | DynamoDB | ☐ |
-| F10 | Mark course complete | P1 | M3 | Aurora (enrollments) | ☐ |
-| F11 | Submit assignment | P2 | M3 | S3, Aurora | ☐ |
-| F12 | Grade a submission (instructor) | P2 | M3 | Aurora | ☐ |
-
-### Instructor / Admin
-| ID | Feature | Pri | Milestone | Stores | Status |
-|----|---------|-----|-----------|--------|--------|
-| F13 | Create / edit a course (syncs to search) | P1 | M4 | DynamoDB → Stream → OpenSearch | ☐ |
-| F14 | Admin: manage users and courses | P2 | M4 | Aurora, DynamoDB | ☐ |
-
-### Intelligence (stretch)
-| ID | Feature | Pri | Milestone | Stores | Status |
-|----|---------|-----|-----------|--------|--------|
-| F15 | Ask Curio assistant (answers, challenges, catalog Q&A) | P2 | M8 | Bedrock, vector store | ☐ |
-
-**Suggested first slice (the demoable path):** F1 → F3 → F4 → F5 → F6. That is browse
-a course, see its detail, add to cart, buy it, and see it in "my courses" — the whole
-marketplace loop, before auth or search. F7/F8 (login) come right after so a purchase
-is tied to a real user.
+**First demoable slice:** F1 → F3 → F2 → F4 → F5. Browse a course, add it to the cart,
+sign in, buy it, and see it in "My courses".
 
 ## Delivery-pipeline hardening (backlog)
 
