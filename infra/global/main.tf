@@ -65,5 +65,5 @@ module "acm_dev" {
   providers = {aws = aws.dev, aws.dns = aws}
   environment = "dev"
   domain_name = "dev.curio.rrdog.people.aws.dev"
-  zone_id = aws_route53_record.parent.zone_id
+  zone_id = "Z0209026UGN9PELUYCU3"
 }
