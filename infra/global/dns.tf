@@ -17,8 +17,8 @@ resource "aws_route53_zone" "parent" {
   }
 }
 
-resource "aws_route53_record" "curio" {
-  name    = "curio.rrdog.people.aws.dev"
+resource "aws_route53_record" "dev-curio" {
+  name    = "dev.curio.rrdog.people.aws.dev"
   type    = "A"
   zone_id = aws_route53_zone.parent.id
   ttl = 300

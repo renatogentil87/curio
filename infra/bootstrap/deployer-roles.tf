@@ -169,6 +169,12 @@ data "aws_iam_policy_document" "deployer_perms" {
     actions   = ["secretsmanager:*"]
     resources = ["*"]
   }
+  statement {
+    sid       = "ACMPermissions"
+    effect    = "Allow"
+    actions   = ["acm:*"]
+    resources = ["*"]
+  }
 
 }
 

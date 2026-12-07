@@ -60,4 +60,10 @@ resource "aws_sns_topic" "config_alerts" {
   name = "config-rule-alerts"
 }
 
-
+module "acm_dev" {
+  source = "../modules/acm"
+  providers = {aws = aws.dev, aws.dns = aws}
+  environment = "dev"
+  domain_name = "dev.curio.rrdog.people.aws.dev"
+  zone_id = aws_route53_record.parent.zone_id
+}
