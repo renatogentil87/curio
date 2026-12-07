@@ -65,3 +65,28 @@ module "s3-videos" {
   source = "../../modules/s3"
   environment = "dev"
 }
+
+module "web_app_frontend_ecr" {
+  source   = "../../modules/ecr"
+  providers = {aws = aws.dev}
+  environment = "dev"
+  service = "web"
+}
+
+data "aws_acm_certificate" "web" {
+  provider = aws.dev
+  domain = "dev.curio.rrdog.people.aws.dev"
+  statuses = ["ISSUED"]
+  most_recent = true
+}
+
+module "alb_web" {
+  source   = "../../modules/alb"
+  providers = {aws = aws.dev}
+  certificate_arn = data.aws_acm_certificate.web.arn
+  environment = "dev"
+  vpc_id = module.network.vpc_id
+  vpc_cidr = module.network.vpc_cidr
+  public_subnet_ids = module.network.public_subnet_ids
+  target_port = 8000
+}
