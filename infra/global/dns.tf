@@ -1,5 +1,5 @@
 provider "aws" {
-  alias  = "r53logs"
+  alias  = "r53"
   region = "us-east-1"
 }
 
@@ -17,10 +17,22 @@ resource "aws_route53_zone" "parent" {
   }
 }
 
+data "aws_lb" "this" {
+  provider = aws.dev
+  name = "dev-curio-web"
+}
+
 resource "aws_route53_record" "dev-curio" {
+  zone_id = aws_route53_zone.parent.id
   name    = "dev.curio.rrdog.people.aws.dev"
   type    = "A"
-  zone_id = aws_route53_zone.parent.id
-  ttl = 300
-  records = ["1.1.1.1"]
+
+  alias {
+    name                   = data.aws_lb.this.name
+    zone_id                = data.aws_lb.this.zone_id
+    evaluate_target_health = true
+  }
 }
+
+
+
