@@ -5,7 +5,7 @@ from pathlib import Path
 import httpx
 from fastapi import FastAPI, Request
 from fastapi.responses import HTMLResponse
-import jinja2
+from starlette.templating import Jinja2Templates
 
 log = logging.getLogger("curio.web")
 
@@ -18,7 +18,7 @@ app = FastAPI(title="Curio Web", version="0.0.1")
 templates = Jinja2Templates(directory=str(Path(__file__).parent / "templates"))
 api = httpx.Client(base_url=API_BASE_URL, timeout=httpx.Timeout(timeout=3.0))
 
-def render(request: Request, *, selected=None, courses=None, error=None, status_code=200)
+def render(request: Request, *, selected=None, courses=None, error=None, status_code=200):
     return templates.TemplateResponse(
         request = request,
         name = "index.html",
