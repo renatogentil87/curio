@@ -186,7 +186,5 @@ resource "aws_vpc_security_group_egress_rule" "egress_to_internal_api_elb" {
   security_group_id = aws_security_group.web_task.id
   description       = "All outbound"
   cidr_ipv4         = var.vpc_cidr
-  ip_protocol       = "-1"
-  from_port = 80
-  to_port = 80
+  ip_protocol = "-1"
 }
