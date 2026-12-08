@@ -7,13 +7,13 @@ terraform {
   }
 }
 
-data "aws_caller_identity" "cuurent" {}
+data "aws_caller_identity" "curent" {}
 data "aws_elb_service_account" "this" {}
 
 # Access Logs
 
 resource "aws_s3_bucket" "logs" {
-  bucket = "${var.environment}-curio-alb-logs-${data.aws_caller_identity.cuurent.account_id}"
+  bucket = "${var.environment}-curio-alb-logs-${data.aws_caller_identity.curent.account_id}"
   force_destroy = false
 }
 
