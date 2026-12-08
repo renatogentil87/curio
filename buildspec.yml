@@ -14,7 +14,7 @@ env:
   variables:
     TF_VERSION: "1.10.5"
     SEC_SOFT_FAIL: "false"
-    TRIVY_VERSION: "0.77.0"
+    TRIVY_VERSION: "v0.77.0"
 
 phases:
   install:
@@ -27,7 +27,7 @@ phases:
         if [ "$MODE" = "validate" ]; then
           pip install --quiet checkov
           curl -fsSL https://raw.githubusercontent.com/aquasecurity/trivy/${TRIVY_VERSION}/contrib/install.sh | sh -s -- -b /usr/local/bin "${TRIVY_VERSION}"
-          trivy --version
+          # trivy --version
         fi
   build:
     commands:
