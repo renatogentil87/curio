@@ -100,6 +100,7 @@ resource "aws_lb" "this" {
   drop_invalid_header_fields = true
   enable_deletion_protection = var.deletion_protection
 
+
   access_logs {
     bucket = aws_s3_bucket.logs.id
     prefix = "alb"
