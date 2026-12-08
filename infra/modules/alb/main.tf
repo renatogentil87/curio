@@ -7,13 +7,13 @@ terraform {
   }
 }
 
-data "aws_caller_identity" "curent" {}
+data "aws_caller_identity" "current" {}
 data "aws_elb_service_account" "this" {}
 
 # Access Logs
 
 resource "aws_s3_bucket" "logs" {
-  bucket = "${var.environment}-curio-alb-logs-${data.aws_caller_identity.curent.account_id}"
+  bucket = "${var.environment}-curio-alb-logs-${data.aws_caller_identity.current.account_id}"
   force_destroy = false
 }
 
@@ -48,7 +48,7 @@ data "aws_iam_policy_document" "logs" {
   statement {
     sid = "AllowELBLogDelivery"
     actions = ["s3:PutObject"]
-    resources = ["${aws_s3_bucket.logs.arn}/alb/AWSLogs/${data.aws_caller_identity.cuurent.account_id}/*"]
+    resources = ["${aws_s3_bucket.logs.arn}/alb/AWSLogs/${data.aws_caller_identity.current.account_id}/*"]
     principals {
       identifiers = [data.aws_elb_service_account.this.arn]
       type = "AWS"
