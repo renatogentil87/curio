@@ -110,4 +110,5 @@ module "ecs_web" {
   cpu = 256
   memory = 512
   log_retention_days = 7
+  depends_on = [module.alb_web]
 }
