@@ -1,0 +1,66 @@
+import logging
+import os
+from pathlib import Path
+
+import httpx
+from fastapi import FastAPI, Request
+from fastapi.responses import HTMLResponse
+form fastapi.templating import Jinja2Templates
+
+log = logging.getLogger("curio.web")
+
+API_BASE_URL= os.environ["API_BASE_URL"]
+
+CATEGORIES = ["Networking", "Security", "Programming"]
+
+app = FastAPI(title="Curio Web", version="0.0.1")
+
+templates = Jinja2Templates(directory=str(Path(__file__).parent / "templates"))
+api = httpx.Client(base_url=API_BASE_URL, timeout=httpx.Timeout(timeout=3.0))
+
+def render(request: Request, *, selected=None, courses=None, error=None, status_code=200)
+    return templates.TemplateResponse(
+        request = request,
+        name = "index.html",
+        context={
+            "selected": selected,
+            "courses": courses,
+            "error": error,
+            "categories": CATEGORIES,
+        },
+        status_code=status_code,
+    )
+
+@app.get("/health")
+def health():
+    return {"status": "ok"}
+
+@app.get("/", response_class=HTMLResponse)
+def home(request: Request):
+    return render(request)
+
+@app.get("/courses", response_class=HTMLResponse)
+def search_courses(request: Request, category: str | None = None):
+    if not category:
+        return render(request)
+
+    if category not in CATEGORIES:
+        return render(request, error = "Unknown category", status_code = 400)
+
+    try:
+        res = api.get(f"/courses/{category}")
+        res.raise_for_status()
+        courses = res.json()
+    except httpx.HTTPStatusError:
+        log.exception("API call failed: GET /courses category=%s",category)
+        return render(
+            request,
+            selected = category,
+            error = "API call failed",
+            status_code = 503,
+        )
+    return render(
+        request,
+        selected = category,
+        courses = courses,
+    )
