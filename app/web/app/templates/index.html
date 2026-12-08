@@ -1,0 +1,86 @@
+<!doctype html>
+{#
+  index.html - the Curio catalog page (Jinja2 template, rendered by the WEB tier).
+
+  The web route passes these variables in its context:
+    categories  list of category names for the dropdown, e.g. ["Networking", ...]
+    selected    the category the user searched for, or None on first load
+    courses     list of course dicts from the API, or None before any search
+    error       a short message when the API call failed, or None
+
+  Jinja2 auto-escapes {{ ... }} in .html templates, so course text from the API
+  cannot inject HTML into the page.
+
+  No JavaScript and no external CSS/fonts: the form does a normal GET, so the
+  whole flow is visible in the browser URL (/courses?category=Networking).
+#}
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Curio - Courses</title>
+  <style>
+    body   { font-family: system-ui, sans-serif; max-width: 52rem; margin: 2rem auto; padding: 0 1rem; color: #222; }
+    header { display: flex; align-items: baseline; gap: 1rem; border-bottom: 1px solid #ddd; margin-bottom: 1.5rem; }
+    header h1 { margin: 0 0 .5rem; }
+    header p  { margin: 0; color: #666; }
+    form   { display: flex; gap: .5rem; margin-bottom: 1.5rem; }
+    select, button { font-size: 1rem; padding: .4rem .7rem; }
+    button { cursor: pointer; }
+    .error { background: #fdecea; border: 1px solid #f5c2c0; padding: .75rem; border-radius: 6px; }
+    .empty { color: #666; }
+    .grid  { display: grid; grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr)); gap: 1rem; }
+    .card  { border: 1px solid #ddd; border-radius: 8px; padding: 1rem; }
+    .card h2   { font-size: 1.1rem; margin: 0 0 .4rem; }
+    .meta  { color: #666; font-size: .9rem; margin: 0 0 .6rem; }
+    .price { font-weight: 600; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Curio</h1>
+    <p>Browse courses by category</p>
+  </header>
+
+  {# The search form. method="get" + action="/courses" makes the browser request
+     /courses?category=<value> from the WEB service. The web route reads the
+     "category" query parameter because the <select> is named "category". #}
+  <form method="get" action="/courses">
+    <label for="category">Category</label>
+    <select id="category" name="category" required>
+      <option value="" disabled {% if not selected %}selected{% endif %}>Choose a category</option>
+      {% for c in categories %}
+        <option value="{{ c }}" {% if c == selected %}selected{% endif %}>{{ c }}</option>
+      {% endfor %}
+    </select>
+    <button type="submit">Search</button>
+  </form>
+
+  {# Three states after the form: an error, no search yet, or results. #}
+  {% if error %}
+    <p class="error">{{ error }}</p>
+
+  {% elif courses is none %}
+    <p class="empty">Pick a category and press Search.</p>
+
+  {% elif courses | length == 0 %}
+    <p class="empty">No courses found in {{ selected }}.</p>
+
+  {% else %}
+    <p class="meta">{{ courses | length }} course{{ "" if courses | length == 1 else "s" }} in {{ selected }}</p>
+    <div class="grid">
+      {% for course in courses %}
+        <article class="card">
+          <h2>{{ course.title }}</h2>
+          {# .get() style lookups: a missing field renders as empty, not an error. #}
+          <p class="meta">{{ course.level }} &middot; {{ course.instructor }}</p>
+          <p>{{ course.description }}</p>
+          {% if course.price is not none %}
+            <p class="price">${{ "%.2f" | format(course.price | float) }}</p>
+          {% endif %}
+        </article>
+      {% endfor %}
+    </div>
+  {% endif %}
+</body>
+</html>

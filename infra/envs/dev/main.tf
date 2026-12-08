@@ -90,3 +90,24 @@ module "alb_web" {
   public_subnet_ids = module.network.public_subnet_ids
   target_port = 8000
 }
+
+module "ecs_web" {
+  source      = "../../modules/ecs-web"
+  providers = { aws = aws.dev }
+  environment = "dev"
+  vpc_cidr    = module.network.vpc_cidr
+  vpc_id      = module.network.vpc_id
+
+  alb_security_group_id = module.alb_web.alb_security_group_id
+  api_base_url          = module.alb_web.alb_dns_name
+  ecs_cluster_arn       = module.ecr.ecs_cluster_arn
+  image_url             = "758373995758.dkr.ecr.ca-central-1.amazonaws.com/dev-curio-web:829865b"
+  private_subnet_ids = [module.network.private_subnet_id]
+  region                = "ca-central-1"
+  target_group_arn      = module.alb.web_target_group_arn
+  desired_count = 1
+  container_port = 8000
+  cpu = 256
+  memory = 512
+  log_retention_days = 7
+}
