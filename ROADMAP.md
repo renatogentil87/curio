@@ -127,6 +127,48 @@ Two rules apply to every step:
     filtered by enrollment, guardrails, citations.
     Expect: Bedrock runtime interface endpoints and `bedrock:*`.
 
+### Block I: Log analytics (M6)
+Goal: application logs flow from CloudWatch Logs through Kinesis into OpenSearch, where
+I can search them, parse fields, and watch errors in near real time.
+
+Flow: CloudWatch Logs subscription filter → (Kinesis Data Streams) → Data Firehose →
+OpenSearch, with failed records backed up to S3.
+
+29. ☐ Structured logs first: the API and web apps log one JSON object per line
+    (timestamp, level, path, status, latency_ms, request_id). Parsing in OpenSearch is
+    then field mapping, not regex.
+30. ☐ Decide the shape (ADR):
+    - Subscription filter straight to Firehose, or through Kinesis Data Streams first.
+      The stream adds replay and lets a second consumer (for example an alerting
+      Lambda) read the same records, at a cost per shard-hour.
+    - A separate OpenSearch domain for logs, or share the search domain from step 23.
+      Logs and search need different retention, scaling and access, which argues for
+      separate.
+    - Per environment, or one central log account that every spoke sends to through a
+      cross-account CloudWatch Logs destination.
+31. ☐ OpenSearch for logs: a domain in the private subnets (or a Serverless
+    time-series collection), encryption at rest and in transit, fine-grained access
+    control, and an index lifecycle (ISM) policy that deletes old indexes.
+    Expect: `es:*` (or `aoss:*`) in `deployer_perms`, and checkov findings to fix.
+    This is the most expensive item so far: start with the smallest size and short
+    retention.
+32. ☐ Firehose delivery stream to OpenSearch, with S3 backup for failed documents.
+    Subscription data arrives gzip-compressed, with many log events packed into one
+    record, and OpenSearch rejects it as-is. Firehose has CloudWatch Logs decompression
+    and message extraction; whether that alone works for the OpenSearch destination
+    needs checking (verify). The known working pattern is a Lambda transform that
+    decompresses and emits one document per log event.
+    Expect: `firehose:*` and `lambda:*` (and `kinesis:*` if using a stream), plus IAM
+    roles for Firehose (write OpenSearch and S3, invoke the Lambda) and for CloudWatch
+    Logs (put records into Firehose or the stream).
+33. ☐ Subscription filters on `/ecs/<env>-curio-api` and `/ecs/<env>-curio-web`.
+    Done when a request to the site shows up as a document in OpenSearch within about a
+    minute.
+34. ☐ OpenSearch Dashboards: an index pattern, a saved search for 5xx responses, a
+    dashboard of errors and latency by endpoint, and an alert on error rate. The domain
+    is private and there is no bastion, so decide how I reach Dashboards (Cognito
+    authentication, or a port-forward through SSM). ADR.
+
 ### Anytime track
 - D1: Terraform plan on the PR as a merge gate.
 - Remove the bastion SG from `allowed_security_group_ids` in `envs/dev/main.tf`.
