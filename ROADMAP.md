@@ -171,6 +171,7 @@ OpenSearch, with failed records backed up to S3.
 
 ### Anytime track
 - D1: Terraform plan on the PR as a merge gate.
+- D3: Smoke test after each deploy, gating Prod on Stage's result (see the pipeline backlog).
 - Remove the bastion SG from `allowed_security_group_ids` in `envs/dev/main.tf`.
 - Fix the DynamoDB tag typos.
 - Branch protection on `main`, and `CODEOWNERS` for `infra/global`, `infra/bootstrap`,
@@ -284,10 +285,19 @@ the pipeline works, not about app features. Each is ADR-worthy.
 |----|-------------|-----|--------|
 | D1 | Post the Terraform plan onto the PR as a merge gate | Today the plan runs in CodeBuild *after* merge, so you review the diff but not the plan. Plan-on-PR means you see exactly what will change before merging — "plan on PR, apply on merge". | ☐ |
 | D2 | Pipeline builds and pushes the container image | Today CodeBuild only runs Terraform; the image is built and pushed by hand, and the task-def image tag is bumped manually (two commits, the SHA chicken-and-egg). A CodeBuild image stage would build, tag by commit SHA, push to ECR, and set the task-def image automatically — a plain `git push` of code would ship it. | ☐ |
+| D3 | Smoke test after each deploy, as a gate | Today nothing tests the system between stages, so Stage is only a second deploy. A `MODE=smoke` CodeBuild action after each Apply checks the live site: `/health` returns 200 and a category search returns results. Deploy-Prod (and its approval) only starts if Stage's smoke test passes. This is what turns Stage into a rehearsal for Prod. | ☐ |
 
 Notes:
 - D2 removes the manual rebuild/tag/push/bump loop and the `[allow-destroy]` dance for routine image bumps.
 - Consider also exempting `aws_ecs_task_definition` replacements from the destroy guard (they are always safe) while still catching real destroys (databases, buckets).
+- D3 details:
+  - Run it after Deploy-Dev Apply and after Deploy-Stage Apply. After Prod it becomes a post-deploy check that alerts rather than gates.
+  - Checks, from outside the VPC against the public URL: `GET /health` is 200, and `GET /courses?category=Networking` returns a page with at least one course. Retry for about 2 minutes, because new tasks take time to pass ALB health checks.
+  - Keep the checks read-only. They must never write data in Prod.
+  - The script lives in the repo (for example `scripts/smoke-test.sh`) so it changes through PRs like everything else.
+  - Pair it with a rule: no manual changes in Stage or Prod. Stage proves only what the pipeline put there.
+  - Expect: the action needs no AWS permissions beyond CodeBuild logs, because it only makes HTTPS calls.
+  - ADR: what a smoke test checks and what it deliberately does not.
 
 ## Cross-cutting conventions
 - Every milestone is a PR that flows dev → stage → prod through the pipeline, with prod gated.
