@@ -5,7 +5,7 @@ from pathlib import Path
 import httpx
 from fastapi import FastAPI, Request
 from fastapi.responses import HTMLResponse
-form fastapi.templating import Jinja2Templates
+import jinja2
 
 log = logging.getLogger("curio.web")
 
