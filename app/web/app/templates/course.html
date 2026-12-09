@@ -1,0 +1,79 @@
+<!doctype html>
+{#
+  course.html - one course and its lesson list (Jinja2, rendered by the WEB tier).
+
+  The web route passes these variables in its context:
+    course   the course dict from the API (GET /courses/{course_id}), or None
+    error    a short message when the course could not be loaded, or None
+
+  Fields used from the course item (catalog seed): course_id, category, title,
+  description, level, instructor, price, lessons[] (lesson_id, title, free).
+
+  Lessons are not links yet. They become links when the lesson route (access
+  pattern 3, S3 content) exists. Paid lessons stay locked until sign-in and
+  enrollment exist.
+#}
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% if course %}{{ course.title }} - {% endif %}Curio</title>
+  <style>
+    body   { font-family: system-ui, sans-serif; max-width: 52rem; margin: 2rem auto; padding: 0 1rem; color: #222; }
+    header { display: flex; align-items: baseline; gap: 1rem; border-bottom: 1px solid #ddd; margin-bottom: 1.5rem; }
+    header h1 { margin: 0 0 .5rem; }
+    header a  { color: inherit; text-decoration: none; }
+    .back  { display: inline-block; margin-bottom: 1rem; }
+    .error { background: #fdecea; border: 1px solid #f5c2c0; padding: .75rem; border-radius: 6px; }
+    .meta  { color: #666; font-size: .9rem; margin: 0 0 .6rem; }
+    .price { font-weight: 600; font-size: 1.1rem; }
+    ol.lessons { padding-left: 1.5rem; }
+    ol.lessons li { padding: .5rem 0; border-bottom: 1px solid #eee; display: flex; justify-content: space-between; gap: 1rem; }
+    .badge { font-size: .8rem; padding: .1rem .5rem; border-radius: 999px; white-space: nowrap; }
+    .free   { background: #e6f4ea; color: #1e6b34; }
+    .locked { background: #f1f3f4; color: #555; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1><a href="/">Curio</a></h1>
+  </header>
+
+  {% if error %}
+    <p class="error">{{ error }}</p>
+    <a class="back" href="/courses">&larr; Back to search</a>
+
+  {% elif course %}
+    {# Back to the same results the user came from. The category is put in the
+       URL with the urlencode filter so a value with spaces or & stays one
+       parameter. #}
+    <a class="back" href="/courses?category={{ course.category | urlencode }}">&larr; Back to {{ course.category }}</a>
+
+    <h2>{{ course.title }}</h2>
+    <p class="meta">{{ course.category }} &middot; {{ course.level }} &middot; {{ course.instructor }}</p>
+    <p>{{ course.description }}</p>
+    {% if course.price is not none %}
+      <p class="price">${{ "%.2f" | format(course.price | float) }}</p>
+    {% endif %}
+
+    {% set lessons = course.lessons or [] %}
+    <h3>Lessons ({{ lessons | length }})</h3>
+    {% if lessons %}
+      <ol class="lessons">
+        {% for lesson in lessons %}
+          <li>
+            <span>{{ lesson.title }}</span>
+            {% if lesson.free %}
+              <span class="badge free">Free preview</span>
+            {% else %}
+              <span class="badge locked">&#128274; Enroll to unlock</span>
+            {% endif %}
+          </li>
+        {% endfor %}
+      </ol>
+    {% else %}
+      <p class="meta">No lessons yet.</p>
+    {% endif %}
+  {% endif %}
+</body>
+</html>

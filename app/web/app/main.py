@@ -31,6 +31,17 @@ def render(request: Request, *, selected=None, courses=None, error=None, status_
         status_code=status_code,
     )
 
+def render_course(request, *, course=None, error=None, status_code=200):
+    return templates.TemplateResponse(
+        request = request,
+        name = "course.html",
+        context={
+            "course": course,
+            "error": error,
+        },
+        status_code=status_code,
+    )
+
 @app.get("/health")
 def health():
     return {"status": "ok"}
@@ -48,10 +59,10 @@ def search_courses(request: Request, category: str | None = None):
         return render(request, error = "Unknown category", status_code = 400)
 
     try:
-        res = api.get(f"/courses/{category}")
+        res = api.get("/courses", params={"category": category})
         res.raise_for_status()
         courses = res.json()
-    except httpx.HTTPStatusError:
+    except httpx.HTTPError:
         log.exception("API call failed: GET /courses category=%s",category)
         return render(
             request,
@@ -64,3 +75,18 @@ def search_courses(request: Request, category: str | None = None):
         selected = category,
         courses = courses,
     )
+
+@app.get("/courses/{course_id}", response_class=HTMLResponse)
+def course_page(request: Request, course_id: str):
+    try:
+        res = api.get(f"/courses/{course_id}")
+
+        if res.status_code == 404:
+            return render_course(request, error="Course not found", status_code=404)
+        res.raise_for_status()
+        course = res.json()
+    except httpx.HTTPError:
+        log.exception("API call failed: GET /courses/%s", course_id)
+        return render_course(request, error="Course unavailable right now.", status_code=503)
+    return render_course(request, course=course)
+
