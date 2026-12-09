@@ -159,10 +159,13 @@ resource "aws_ecs_task_definition" "api" {
 
   container_definitions = jsonencode([
     {
-      name        = "api"
-      image       = "${var.api_image_url}"
-      essential   = true
-      environment = [{ name = "CATALOG_TABLE", value = var.catalog_table_name }]
+      name      = "api"
+      image     = var.api_image_url
+      essential = true
+      environment = [
+        { name = "CATALOG_TABLE", value = var.catalog_table_name },
+        { name = "CONTENT_BUCKET", value = var.content_bucket_name }
+      ]
       portMappings = [
         {
           containerPort = 8000
@@ -325,4 +328,20 @@ resource "aws_vpc_security_group_egress_rule" "task_all_out" {
   description       = "All outbound"
   cidr_ipv4         = "0.0.0.0/0"
   ip_protocol       = "-1"
+}
+
+resource "aws_iam_role_policy" "s3_content_role" {
+  name = "${var.environment}-curio-s3-content-role"
+  role = aws_iam_role.curio_task_role.id
+
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Effect = "Allow"
+      Action = [
+        "s3:GetObject",
+      ]
+      Resource = "${var.content_bucket_arn}/courses/*"
+    }]
+  })
 }

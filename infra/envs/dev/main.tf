@@ -48,6 +48,8 @@ module "ecr" {
   depends_on          = [time_sleep.wait_for_ecs_slr]
   catalog_table_arn   = module.dynamodb.catalog_table_arn
   catalog_table_name  = module.dynamodb.catalog_table_name
+  content_bucket_arn  = module.s3-videos.bucket_arn
+  content_bucket_name = module.s3-videos.bucket_name
 }
 
 resource "aws_iam_service_linked_role" "ecs" {
@@ -89,16 +91,16 @@ data "aws_ssm_parameter" "web_allowed_cidrs" {
 }
 
 module "alb_web" {
-  source                = "../../modules/alb"
-  providers             = { aws = aws.dev }
-  certificate_arn       = data.aws_acm_certificate.web.arn
-  environment           = "dev"
-  vpc_id                = module.network.vpc_id
-  vpc_cidr              = module.network.vpc_cidr
-  public_subnet_ids     = module.network.public_subnet_ids
-  target_port           = 8000
+  source            = "../../modules/alb"
+  providers         = { aws = aws.dev }
+  certificate_arn   = data.aws_acm_certificate.web.arn
+  environment       = "dev"
+  vpc_id            = module.network.vpc_id
+  vpc_cidr          = module.network.vpc_cidr
+  public_subnet_ids = module.network.public_subnet_ids
+  target_port       = 8000
   allowed_ingress_cidrs = [
-  for c in split(",", replace(data.aws_ssm_parameter.web_allowed_cidrs.insecure_value, "\n", ",")) :
+    for c in split(",", replace(data.aws_ssm_parameter.web_allowed_cidrs.insecure_value, "\n", ",")) :
   trimspace(c) if trimspace(c) != ""]
 }
 
