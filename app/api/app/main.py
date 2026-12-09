@@ -51,13 +51,12 @@ def get_course(course_id: str):
 
 
 @app.get("/courses")
-def courses(category: str):
+def list_courses(category: str):
+    # Query the GSI named "category" (PK category, SK course_id).
     result = _catalog.query(
         IndexName="category",
-        KeyConditionExpression=Key("category").eq(category)
+        KeyConditionExpression=Key("category").eq(category),
     )
-    items = result.get("Items", [])
-    if not items:
-        raise HTTPException(status_code=200, detail="course not found")
-
-    return items
+    # An empty list is a valid answer ("no courses in this category"):
+    # return [] with 200, never an error.
+    return result.get("Items", [])
