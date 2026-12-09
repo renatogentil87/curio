@@ -1,27 +1,27 @@
 # Curio Architecture
 
-Curio is a course marketplace and learning platform (Udemy-style) that I use to practice solutions architecture and DevOps on AWS. This is the standalone architecture reference for the repository.
+Curio is a corporate learning management system (LMS) that I use to practice solutions architecture and DevOps on AWS. A company uses it to train its own employees: administrators and managers assign courses with due dates, learners work through what is assigned to them, instructors build courses and grade assignments, and managers see completion. Nothing is bought. This is the standalone architecture reference for the repository.
 
 ## Tiers
-1. **Web tier.** FastAPI with Jinja2, server-rendered HTML, running on ECS Fargate behind a public Application Load Balancer. It serves the storefront and the learner and instructor pages, and calls the API.
-2. **App tier.** A FastAPI REST API on ECS Fargate in private subnets, behind an internal ALB. It holds the business logic: catalog, search, cart, checkout, enrollment, content access, assignments, and grading.
-3. **Data tier.** Aurora PostgreSQL Serverless v2 in private subnets, Multi-AZ. It is the transactional store for users, orders, order items, enrollments, assignments, submissions, and grades.
+1. **Web tier.** FastAPI with Jinja2, server-rendered HTML, running on ECS Fargate behind a public Application Load Balancer. It serves the learner, instructor, manager and admin pages, and calls the API.
+2. **App tier.** A FastAPI REST API on ECS Fargate in private subnets, behind an internal ALB. It holds the business logic: catalog, search, assignment, enrollment status, content access, progress, assignments and grading, and reporting.
+3. **Data tier.** Aurora PostgreSQL Serverless v2 in private subnets, Multi-AZ. It is the transactional store for users, groups, enrollments (assigned courses and due dates), assignments, submissions, and grades.
 
 Access between tiers is controlled by security-group references (web SG to internal ALB SG to app SG to database SG), not by CIDR rules. ECS tasks run in private subnets, and the load-balancer target groups use the `ip` target type, which Fargate requires.
 
 ## Data stores
-Curio uses more than one database, each chosen for a specific access pattern. The full reasoning and the interconnection diagram are in `docs/adr/database_adr.md`. In short:
-- **Aurora PostgreSQL:** users, orders, order items, enrollments, assignments, submissions, grades.
-- **DynamoDB:** the course catalog read by course id, the cart with a TTL, and per-learner lesson progress.
+Curio uses more than one database, each chosen for a specific access pattern. The reasoning is in `docs/adr/database_adr.md` and `docs/adr/lms_pivot_adr.md`, and every table and column is in `docs/schema.md`. In short:
+- **Aurora PostgreSQL:** users, groups and group members, enrollments, assignments, submissions, grades.
+- **DynamoDB:** the course catalog read by course id and by category, and per-learner lesson progress.
 - **OpenSearch:** course keyword search, kept in sync from DynamoDB by a stream and a Lambda.
 - **S3 and CloudFront (OAC):** course content and submitted assignment files.
-- **Cognito:** authentication and roles (student, instructor, admin).
+- **Cognito:** authentication at the public ALB, and roles (learner, instructor, manager, admin).
 
-## The purchase flow
-A learner adds courses to a cart in DynamoDB. At checkout the app writes an order and its order items to Aurora, and on success creates an enrollment for each purchased course, all in one transaction. Payment is stubbed, so an order is recorded without a real charge. Because the order and the enrollments commit together, a learner is never charged without access and never given access without an order. A free course skips the cart and order and enrolls directly.
+## The assignment flow
+A manager or admin assigns a course to a person or to a group, with a due date. The app writes one enrollment per person in Aurora, all in one transaction, so a team is either fully assigned or not at all. Assigning the same course again updates the due date instead of adding a row. After the commit the app queues a notification for each new enrollment. The learner then sees the course under "My learning", works through the lessons, and the enrollment moves from `assigned` to `in_progress` to `completed`. Managers see completion and overdue counts per course or team. The step-by-step flows are in `docs/data-flows.md`.
 
 ## Supporting services
-- **SQS and Lambda:** asynchronous work such as post-purchase processing and notifications.
+- **SQS, Lambda and EventBridge Scheduler:** assignment notifications and due-date reminders.
 - **Secrets Manager:** database credentials, with rotation.
 - **CloudWatch and X-Ray:** metrics, logs, dashboards, alarms, and tracing.
 - **WAF:** protection at the public edge.

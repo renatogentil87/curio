@@ -1,6 +1,6 @@
 # Curio
 
-A course marketplace and learning platform on AWS, in the style of Udemy. I built it to practice solutions architecture and DevOps end to end: infrastructure as code, containerized services, a managed relational database, and a deployment pipeline that promotes changes across dev, stage, and prod.
+A corporate learning management system (LMS) on AWS. I built it to practice solutions architecture and DevOps end to end: infrastructure as code, containerized services, a managed relational database, and a deployment pipeline that promotes changes across dev, stage, and prod.
 
 ![Curio architecture](docs/images/curio-architecture.jpg)
 
@@ -8,7 +8,7 @@ A course marketplace and learning platform on AWS, in the style of Udemy. I buil
 > **Status:** in progress. The delivery pipeline and the dev network are in place. Application tiers and data stores are being built one milestone at a time. See `docs/architecture.md` and `ROADMAP.md`.
 
 ## What Curio does
-Learners search for courses, add them to a cart, and buy them. Buying a course enrolls the learner, who then works through the content, submits assignments, and gets grades. Instructors create and manage courses and grade submissions. Users sign in with a role (student, instructor, or admin). Payment is stubbed for now: checkout records an order without charging a card.
+A company uses Curio to train its own employees. Administrators and managers assign courses to people or teams with due dates. Learners see what is assigned to them, work through the lessons, and submit assignments. Instructors build courses and grade submissions. Managers see who has completed what and what is overdue. Everyone signs in, and their role (learner, instructor, manager, or admin) decides what they see. Courses are assigned, not bought, so there is no store or price. The decision is recorded in `docs/adr/lms_pivot_adr.md`.
 
 ## Architecture (3-tier)
 
@@ -37,7 +37,7 @@ flowchart TB
     end
 
     subgraph Managed[AWS managed services]
-        DDB[(DynamoDB\ncatalog, cart, progress)]
+        DDB[(DynamoDB\ncatalog, progress)]
         S3[(S3\ncourse content + uploads)]
         Cognito[Cognito\nauth + roles]
     end
@@ -57,7 +57,7 @@ content through CloudFront. The web tier calls the API over an internal ALB. The
 API reads and writes the right store for each job. The full data design is in
 `docs/adr/database_adr.md`.
 
-The stack is all Python (FastAPI for both the web and API tiers). The data layer uses the right store for each job: Aurora for users, orders, enrollments, assignments, submissions, and grades; DynamoDB for the course catalog, the cart, and lesson progress; OpenSearch for course search; S3 and CloudFront for course content and uploads; Cognito for auth and roles. The reasoning and the interconnection diagram are in `docs/adr/database_adr.md`.
+The stack is all Python (FastAPI for both the web and API tiers). The data layer uses the right store for each job: Aurora for users, groups, enrollments (assigned courses and due dates), assignments, submissions, and grades; DynamoDB for the course catalog and lesson progress; OpenSearch for course search; S3 and CloudFront for course content and uploads; Cognito for sign-in and roles. The reasoning is in `docs/adr/database_adr.md` and `docs/adr/lms_pivot_adr.md`, and every table is described in `docs/schema.md`.
 
 ## Tech stack
 - **Language / framework:** Python, FastAPI, Jinja2
@@ -85,7 +85,7 @@ scripts/            Helper scripts
 Changes flow dev, then stage, then prod through the pipeline, with a manual approval step before prod. Each environment deploys into its own AWS account. The pipeline authenticates with a CodeBuild service role, which assumes a per-account deploy role to build resources in each environment.
 
 ## What this project shows
-- **Solutions architecture:** a multi-tier design, picking the right data store for each job, a purchase-to-enrollment flow written transactionally, and the cost and security trade-offs between environments.
+- **Solutions architecture:** a multi-tier design, picking the right data store for each job, assigning courses to whole teams in one transaction, and the cost and security trade-offs between environments.
 - **DevOps:** Terraform with security scanning gates (checkov and trivy), a pipeline that plans before it applies and holds prod for approval, a guard that blocks accidental resource deletion, and runtime compliance alerting through AWS Config.
 
 ---

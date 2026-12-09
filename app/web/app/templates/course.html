@@ -6,12 +6,13 @@
     course   the course dict from the API (GET /courses/{course_id}), or None
     error    a short message when the course could not be loaded, or None
 
-  Fields used: course_id, category, title, description, level, instructor, price,
+  Fields used: course_id, category, title, description, level, instructor,
   lessons[] (lesson_id, title, free).
 
-  Lessons are not links yet: they become links when the lesson route (access
-  pattern 3) exists. Enrollment is shown but disabled until sign-in and checkout
-  exist.
+  Curio is an LMS: courses are assigned to learners, not bought. Lessons are not
+  links yet (they become links with access pattern 3, lesson content). The
+  assignment status panel shows a placeholder until sign-in (Cognito) and
+  enrollments (Aurora) exist; lessons marked free are the preview anyone can open.
 #}
 
 {% block title %}{% if course %}{{ course.title }} - {% endif %}Curio{% endblock %}
@@ -46,7 +47,8 @@
 
   .sidebar { position: sticky; top: 16px; }
   .sidebar .thumb { border-radius: var(--radius) var(--radius) 0 0; }
-  .sidebar .price { font-size: 28px; font-weight: 700; margin: 0 0 12px; }
+  .status { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0 0 8px; }
+  .status strong { font-size: 16px; }
   .sidebar ul { list-style: none; padding: 0; margin: 16px 0 0; display: grid; gap: 8px; }
   .sidebar li { display: flex; justify-content: space-between; gap: 12px; }
   .sidebar li span:first-child { color: var(--text-muted); }
@@ -76,7 +78,7 @@
             {% if course.level %}<span class="badge badge-grey">{{ course.level }}</span>{% endif %}
             {% if course.instructor %}<span>Instructor: <strong style="color: var(--text);">{{ course.instructor }}</strong></span>{% endif %}
             <span>{{ lessons | length }} lesson{{ "" if lessons | length == 1 else "s" }}</span>
-            {% if free_count %}<span>{{ free_count }} free preview{{ "" if free_count == 1 else "s" }}</span>{% endif %}
+            {% if free_count %}<span>{{ free_count }} preview lesson{{ "" if free_count == 1 else "s" }}</span>{% endif %}
           </div>
         </section>
 
@@ -92,9 +94,9 @@
                   <span class="lesson-num" aria-hidden="true">{{ loop.index }}</span>
                   <span class="lesson-title">{{ lesson.title }}</span>
                   {% if lesson.free %}
-                    <span class="badge badge-green">Free preview</span>
+                    <span class="badge badge-green">Preview</span>
                   {% else %}
-                    <span class="badge badge-grey"><span aria-hidden="true">&#128274;</span> Locked</span>
+                    <span class="badge badge-grey"><span aria-hidden="true">&#128274;</span> Assigned learners</span>
                   {% endif %}
                 </li>
               {% endfor %}
@@ -105,18 +107,16 @@
         </section>
       </div>
 
-      <aside class="container sidebar" aria-label="Enrollment">
+      <aside class="container sidebar" aria-label="Assignment status">
         <div class="thumb thumb-{{ (course.category or '') | lower }}" aria-hidden="true">{{ (course.category or 'C')[:3] | upper }}</div>
         <div class="container-body">
-          {% if course.price is not none %}
-            <p class="price">${{ "%.2f" | format(course.price | float) }}</p>
-          {% endif %}
-          {# Enrollment needs sign-in and checkout (roadmap steps 16-18). #}
-          <button class="btn btn-primary btn-block" type="button" disabled>Enroll</button>
-          <p class="hint">Enrollment opens when sign-in is available.</p>
+          {# Real status (assigned / in progress / completed, due date) comes from
+             Aurora enrollments once sign-in exists. #}
+          <p class="status"><strong>Your status</strong><span class="badge badge-grey">Not assigned</span></p>
+          <p class="hint" style="text-align: left;">Courses are assigned to you by your manager or an administrator. Sign-in is coming soon, and your assigned courses and due dates will show here.</p>
           <ul>
             <li><span>Lessons</span><span>{{ lessons | length }}</span></li>
-            <li><span>Free previews</span><span>{{ free_count }}</span></li>
+            <li><span>Preview lessons</span><span>{{ free_count }}</span></li>
             {% if course.level %}<li><span>Level</span><span>{{ course.level }}</span></li>{% endif %}
             {% if course.instructor %}<li><span>Instructor</span><span>{{ course.instructor }}</span></li>{% endif %}
           </ul>
