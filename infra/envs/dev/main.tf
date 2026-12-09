@@ -97,7 +97,9 @@ module "alb_web" {
   vpc_cidr              = module.network.vpc_cidr
   public_subnet_ids     = module.network.public_subnet_ids
   target_port           = 8000
-  allowed_ingress_cidrs = [for c in split(",", data.aws_ssm_parameter.web_allowed_cidrs.insecure_value) : trimspace(c)]
+  allowed_ingress_cidrs = [
+  for c in split(",", replace(data.aws_ssm_parameter.web_allowed_cidrs.insecure_value, "\n", ",")) :
+  trimspace(c) if trimspace(c) != ""]
 }
 
 module "ecs_web" {
