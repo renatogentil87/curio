@@ -78,9 +78,13 @@ data "aws_iam_policy_document" "codebuild_perms" {
     resources = ["arn:aws:s3:::${var.state_bucket_name}", "arn:aws:s3:::${var.state_bucket_name}/*"]
   }
   statement {
-    sid       = "AccountIdParams"
-    actions   = ["ssm:GetParameter", "ssm:GetParameters"]
-    resources = ["arn:aws:ssm:${var.region}:${data.aws_caller_identity.current.account_id}:parameter/shopflow/accounts/*"]
+    sid     = "AccountIdParams"
+    actions = ["ssm:GetParameter", "ssm:GetParameters"]
+    resources = [
+      "arn:aws:ssm:${var.region}:${data.aws_caller_identity.current.account_id}:parameter/shopflow/accounts/*",
+      # Non-secret env config kept out of the public repo (e.g. ALB ingress allowlist).
+      "arn:aws:ssm:${var.region}:${data.aws_caller_identity.current.account_id}:parameter/shopflow/config/*",
+    ]
   }
   statement {
     sid       = "AssumeSpokeDeployers"

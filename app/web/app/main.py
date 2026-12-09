@@ -13,7 +13,15 @@ API_BASE_URL= os.environ["API_BASE_URL"]
 
 CATEGORIES = ["Networking", "Security", "Programming"]
 
-app = FastAPI(title="Curio Web", version="0.0.1")
+# No interactive docs or OpenAPI schema: the web tier serves HTML to browsers,
+# and publishing /docs and /openapi.json on the public site was an AppSec finding.
+app = FastAPI(
+    title="Curio Web",
+    version="0.0.1",
+    docs_url=None,
+    redoc_url=None,
+    openapi_url=None,
+)
 
 templates = Jinja2Templates(directory=str(Path(__file__).parent / "templates"))
 api = httpx.Client(base_url=API_BASE_URL, timeout=httpx.Timeout(timeout=3.0))

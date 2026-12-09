@@ -19,7 +19,7 @@ resource "aws_route53_zone" "parent" {
 
 data "aws_lb" "this" {
   provider = aws.dev
-  name = "dev-curio-web"
+  name     = "dev-curio-web"
 }
 
 resource "aws_route53_record" "dev-curio" {

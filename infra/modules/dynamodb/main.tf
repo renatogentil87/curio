@@ -8,11 +8,11 @@ terraform {
 }
 
 resource "aws_dynamodb_table" "course_catalog" {
-  name = "${var.environment}-course-catalog"
-  billing_mode = "PAY_PER_REQUEST"
-  hash_key = "course_id"
-  range_key = "category"
-  stream_enabled = true
+  name             = "${var.environment}-course-catalog"
+  billing_mode     = "PAY_PER_REQUEST"
+  hash_key         = "course_id"
+  range_key        = "category"
+  stream_enabled   = true
   stream_view_type = "NEW_AND_OLD_IMAGES"
 
   attribute {
@@ -34,17 +34,17 @@ resource "aws_dynamodb_table" "course_catalog" {
     enabled = true
   }
   tags = {
-    "Name" = "${var.environment}-ddb-course-catalog"
-    "ManagedBy" = "Terraform"
+    "Name"        = "${var.environment}-ddb-course-catalog"
+    "ManagedBy"   = "Terraform"
     "Environemnt" = "${var.environment}"
   }
 }
 
 resource "aws_dynamodb_table" "cart" {
-  name = "${var.environment}-cart"
+  name         = "${var.environment}-cart"
   billing_mode = "PAY_PER_REQUEST"
-  hash_key = "user_id"
-  range_key = "course_id"
+  hash_key     = "user_id"
+  range_key    = "course_id"
 
   attribute {
     name = "user_id"
@@ -55,25 +55,25 @@ resource "aws_dynamodb_table" "cart" {
     name = "course_id"
     type = "S"
   }
-  ttl{
+  ttl {
     attribute_name = "expires_at"
-    enabled = true
+    enabled        = true
   }
   point_in_time_recovery {
     enabled = true
   }
   tags = {
-    "Name" = "${var.environment}-ddb-course-catalog"
-    "ManagedBy" = "Terraform"
+    "Name"        = "${var.environment}-ddb-course-catalog"
+    "ManagedBy"   = "Terraform"
     "Environemnt" = "${var.environment}"
   }
 }
 
 resource "aws_dynamodb_table" "user_progress" {
-  name = "${var.environment}-user-progress"
+  name         = "${var.environment}-user-progress"
   billing_mode = "PAY_PER_REQUEST"
-  hash_key = "user_id"
-  range_key = "course_lesson_id"
+  hash_key     = "user_id"
+  range_key    = "course_lesson_id"
 
   attribute {
     name = "user_id"
@@ -89,8 +89,8 @@ resource "aws_dynamodb_table" "user_progress" {
     enabled = true
   }
   tags = {
-    "Name" = "${var.environment}-ddb-course-catalog"
-    "ManagedBy" = "Terraform"
+    "Name"        = "${var.environment}-ddb-course-catalog"
+    "ManagedBy"   = "Terraform"
     "Environemnt" = "${var.environment}-curio"
     "Application" = "curio"
   }

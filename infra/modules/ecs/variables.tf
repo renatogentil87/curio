@@ -1,35 +1,35 @@
 variable "environment" {
   description = "Env definition"
-  type = string
+  type        = string
 }
 
 variable "region" {
   description = "AWS Region"
-  type = string
+  type        = string
 }
 
 variable "api_image_url" {
   description = "Full ECR image url indicating tag, eg: <acct>.dkr.ecr.<region>.amazonaws.com/dev-curio-api:<sha>"
-  type = string
+  type        = string
 }
 
 variable "vpc_cidr" {
   description = "VPC CIDR"
-  type = string
+  type        = string
 }
 
 variable "vpc_id" {
   description = "vpc id"
-  type = string
+  type        = string
 }
 
-variable "private_subnets_ids"{
+variable "private_subnets_ids" {
   description = "Private Subnet Ids"
-  type = list(string)
+  type        = list(string)
 }
 
 variable "catalog_table_arn" {
   description = "catalog_table_arn"
-  type = string
+  type        = string
 }
 variable "catalog_table_name" { type = string }

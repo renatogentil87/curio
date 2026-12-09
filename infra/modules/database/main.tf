@@ -30,7 +30,7 @@ resource "aws_rds_cluster" "this" {
     min_capacity = 0.5
   }
   enable_http_endpoint = true
-  deletion_protection = true
+  deletion_protection  = true
 
   lifecycle {
     prevent_destroy = true

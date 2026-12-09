@@ -22,22 +22,22 @@ module "network" {
 }
 
 module "database" {
-  source = "../../modules/database"
-  providers = { aws = aws.stage}
-  environment = "stage"
-  vpc_id = module.network.vpc_id
-  private_subnet_ids = module.network.private_subnet_ids
+  source                     = "../../modules/database"
+  providers                  = { aws = aws.stage }
+  environment                = "stage"
+  vpc_id                     = module.network.vpc_id
+  private_subnet_ids         = module.network.private_subnet_ids
   allowed_security_group_ids = []
 }
 
 module "dynamodb" {
-  providers = {aws = aws.stage }
-  source   = "../../modules/dynamodb"
+  providers   = { aws = aws.stage }
+  source      = "../../modules/dynamodb"
   environment = "stage"
 }
 
 module "s3-videos" {
-  providers = { aws = aws.stage }
-  source = "../../modules/s3"
+  providers   = { aws = aws.stage }
+  source      = "../../modules/s3"
   environment = "stage"
 }

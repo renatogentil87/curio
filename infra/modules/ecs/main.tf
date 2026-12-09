@@ -8,9 +8,9 @@ terraform {
 }
 
 resource "aws_ecr_repository" "api-curio" {
-  name = "${var.environment}-curio-api"
+  name                 = "${var.environment}-curio-api"
   image_tag_mutability = "IMMUTABLE"
-  force_delete = false
+  force_delete         = false
 
   image_scanning_configuration {
     scan_on_push = true
@@ -22,16 +22,16 @@ resource "aws_ecr_repository" "api-curio" {
 
 resource "aws_ecr_lifecycle_policy" "api" {
   repository = aws_ecr_repository.api-curio.name
-  policy     = jsonencode({
+  policy = jsonencode({
     rules = [{
       rulePriority = 1
-      description = "Keep last 10 images"
+      description  = "Keep last 10 images"
       selection = {
-        tagStatus = "any"
-        countType = "imageCountMoreThan"
+        tagStatus   = "any"
+        countType   = "imageCountMoreThan"
         countNumber = 10
       }
-      action = {type = "expire"}
+      action = { type = "expire" }
     }]
   })
 }
@@ -39,13 +39,13 @@ resource "aws_ecr_lifecycle_policy" "api" {
 ## ECS CW Log Group
 
 resource "aws_cloudwatch_log_group" "ecs_api_curios" {
-  name = "/ecs/${var.environment}-curio-api"
+  name              = "/ecs/${var.environment}-curio-api"
   retention_in_days = 30
 
   tags = {
     Application = "curio"
     Environment = var.environment
-    ManagedBy = "Terraform"
+    ManagedBy   = "Terraform"
   }
 }
 
@@ -55,16 +55,16 @@ resource "aws_iam_role" "fargate_execution_role" {
   assume_role_policy = jsonencode({
     Version = "2012-10-17"
     Statement = [{
-      Effect = "Allow"
-      Principal = { Service = "ecs-tasks.amazonaws.com"}
-      Action = "sts:AssumeRole"
+      Effect    = "Allow"
+      Principal = { Service = "ecs-tasks.amazonaws.com" }
+      Action    = "sts:AssumeRole"
     }]
   })
   tags = {
-      Application = "curio"
-      Environment  = var.environment
-      ManagedBy = "Terraform"
-    }
+    Application = "curio"
+    Environment = var.environment
+    ManagedBy   = "Terraform"
+  }
 }
 
 resource "aws_iam_role_policy_attachment" "fargate_task_role_policy" {
@@ -77,15 +77,15 @@ resource "aws_iam_role" "curio_task_role" {
   assume_role_policy = jsonencode({
     Version = "2012-10-17"
     Statement = [{
-      Effect = "Allow"
-      Principal = { Service = "ecs-tasks.amazonaws.com"}
-      Action = "sts:AssumeRole"
+      Effect    = "Allow"
+      Principal = { Service = "ecs-tasks.amazonaws.com" }
+      Action    = "sts:AssumeRole"
     }]
   })
   tags = {
     Application = "curio"
     Environment = var.environment
-    ManagedBy = "Terraform"
+    ManagedBy   = "Terraform"
   }
 }
 
@@ -138,59 +138,59 @@ resource "aws_ecs_cluster" "this" {
   tags = {
     Application = "curio"
     Environment = var.environment
-    ManagedBy = "Terraform"
+    ManagedBy   = "Terraform"
   }
 }
 
 resource "aws_ecs_task_definition" "api" {
-  family = "${var.environment}-curio-api"
+  family                   = "${var.environment}-curio-api"
   requires_compatibilities = ["FARGATE"]
-  network_mode = "awsvpc"
-  cpu = 256
-  memory = 512
-  execution_role_arn = aws_iam_role.fargate_execution_role.arn
-  task_role_arn = aws_iam_role.curio_task_role.arn
+  network_mode             = "awsvpc"
+  cpu                      = 256
+  memory                   = 512
+  execution_role_arn       = aws_iam_role.fargate_execution_role.arn
+  task_role_arn            = aws_iam_role.curio_task_role.arn
 
   runtime_platform {
     operating_system_family = "LINUX"
-    cpu_architecture = "ARM64"
+    cpu_architecture        = "ARM64"
 
   }
 
   container_definitions = jsonencode([
     {
-      name = "api"
-      image = "${var.api_image_url}"
-      essential = true
+      name        = "api"
+      image       = "${var.api_image_url}"
+      essential   = true
       environment = [{ name = "CATALOG_TABLE", value = var.catalog_table_name }]
       portMappings = [
         {
           containerPort = 8000
-          protocol = "tcp"
+          protocol      = "tcp"
 
-        }]
+      }]
       logConfiguration = {
         logDriver = "awslogs"
         options = {
-          "awslogs-group" = aws_cloudwatch_log_group.ecs_api_curios.name
-          "awslogs-region" = var.region
+          "awslogs-group"         = aws_cloudwatch_log_group.ecs_api_curios.name
+          "awslogs-region"        = var.region
           "awslogs-stream-prefix" = "api"
         }
       }
-    }])
+  }])
   tags = {
     Application = "curio"
-    Enviroment = var.environment
-    ManagedBy = "Terraform"
+    Enviroment  = var.environment
+    ManagedBy   = "Terraform"
   }
 }
 
 resource "aws_ecs_service" "api" {
-  name            = "${var.environment}-curio-api"
-  cluster         = aws_ecs_cluster.this.id
-  task_definition = aws_ecs_task_definition.api.arn
-  desired_count   = 1
-  launch_type     = "FARGATE"
+  name                   = "${var.environment}-curio-api"
+  cluster                = aws_ecs_cluster.this.id
+  task_definition        = aws_ecs_task_definition.api.arn
+  desired_count          = 1
+  launch_type            = "FARGATE"
   enable_execute_command = true
   network_configuration {
     subnets          = var.private_subnets_ids
@@ -220,16 +220,16 @@ resource "aws_ecs_service" "api" {
 ### ALB Configuration
 
 resource "aws_lb" "api" {
-  name = "${var.environment}-curio-api"
-  internal = true
+  name               = "${var.environment}-curio-api"
+  internal           = true
   load_balancer_type = "application"
-  security_groups = [aws_security_group.api_alb.id]
-  subnets = var.private_subnets_ids
+  security_groups    = [aws_security_group.api_alb.id]
+  subnets            = var.private_subnets_ids
 
   tags = {
     Application = "curio"
     Environment = var.environment
-    ManageBy = "Terraform"
+    ManageBy    = "Terraform"
   }
 }
 

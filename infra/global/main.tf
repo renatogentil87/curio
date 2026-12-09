@@ -61,9 +61,9 @@ resource "aws_sns_topic" "config_alerts" {
 }
 
 module "acm_dev" {
-  source = "../modules/acm"
-  providers = {aws = aws.dev, aws.dns = aws}
+  source      = "../modules/acm"
+  providers   = { aws = aws.dev, aws.dns = aws }
   environment = "dev"
   domain_name = "dev.curio.rrdog.people.aws.dev"
-  zone_id = "Z0209026UGN9PELUYCU3"
+  zone_id     = "Z0209026UGN9PELUYCU3"
 }
