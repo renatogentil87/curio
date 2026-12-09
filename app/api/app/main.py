@@ -48,15 +48,16 @@ def get_course(course_id: str):
         raise HTTPException(status_code=404, detail="course not found")
 
     return items[0]
-    
 
 
+@app.get("/courses")
+def courses(category: str):
+    result = _catalog.query(
+        IndexName="category",
+        KeyConditionExpression=Key("category").eq(category)
+    )
+    items = result.get("Items", [])
+    if not items:
+        raise HTTPException(status_code=200, detail="course not found")
 
-
-
-@app.get("/health")
-def health():
-    return {"status": "ok"}
-
-
-
+    return items

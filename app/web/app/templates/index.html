@@ -71,7 +71,7 @@
     <div class="grid">
       {% for course in courses %}
         <article class="card">
-          <h2>{{ course.title }}</h2>
+          <h2><a href="/courses/{{ course.course_id | urlencode }}">{{ course.title }}</a></h2>
           {# .get() style lookups: a missing field renders as empty, not an error. #}
           <p class="meta">{{ course.level }} &middot; {{ course.instructor }}</p>
           <p>{{ course.description }}</p>
