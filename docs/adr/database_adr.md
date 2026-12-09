@@ -1,6 +1,8 @@
 # ADR: Curio Data Stores (Polyglot Persistence)
 
-Status: Accepted
+Status: Accepted. Superseded in part by `lms_pivot_adr.md` (2026-12-09): the purchase
+flow, the cart, `orders` and `order_items` no longer apply. The current schema is in
+`docs/schema.md`.
 Date: 2026-11-28
 Context: dev environment first; the same design promotes to stage and prod.
 

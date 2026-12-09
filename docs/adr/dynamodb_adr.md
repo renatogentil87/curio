@@ -1,6 +1,8 @@
 # ADR: DynamoDB Table Designs
 
-Status: Accepted
+Status: Accepted. Superseded in part by `lms_pivot_adr.md` (2026-12-09): the cart table
+is being removed and `price` is leaving the catalog. Current tables are in
+`docs/schema.md`.
 Date: 2026-11-30
 Context: the DynamoDB key-value workloads for Curio (dev first, same design promotes
 to stage and prod). The store-choice reasoning is in `database_adr.md`; this records
