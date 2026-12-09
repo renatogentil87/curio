@@ -1,86 +1,116 @@
-<!doctype html>
+{% extends "base.html" %}
 {#
-  index.html - the Curio catalog page (Jinja2 template, rendered by the WEB tier).
+  index.html - catalog search page.
 
-  The web route passes these variables in its context:
-    categories  list of category names for the dropdown, e.g. ["Networking", ...]
-    selected    the category the user searched for, or None on first load
+  Context from the web route:
+    categories  list of category names
+    selected    the category searched for, or None
     courses     list of course dicts from the API, or None before any search
     error       a short message when the API call failed, or None
-
-  Jinja2 auto-escapes {{ ... }} in .html templates, so course text from the API
-  cannot inject HTML into the page.
-
-  No JavaScript and no external CSS/fonts: the form does a normal GET, so the
-  whole flow is visible in the browser URL (/courses?category=Networking).
 #}
-<html lang="en">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Curio - Courses</title>
-  <style>
-    body   { font-family: system-ui, sans-serif; max-width: 52rem; margin: 2rem auto; padding: 0 1rem; color: #222; }
-    header { display: flex; align-items: baseline; gap: 1rem; border-bottom: 1px solid #ddd; margin-bottom: 1.5rem; }
-    header h1 { margin: 0 0 .5rem; }
-    header p  { margin: 0; color: #666; }
-    form   { display: flex; gap: .5rem; margin-bottom: 1.5rem; }
-    select, button { font-size: 1rem; padding: .4rem .7rem; }
-    button { cursor: pointer; }
-    .error { background: #fdecea; border: 1px solid #f5c2c0; padding: .75rem; border-radius: 6px; }
-    .empty { color: #666; }
-    .grid  { display: grid; grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr)); gap: 1rem; }
-    .card  { border: 1px solid #ddd; border-radius: 8px; padding: 1rem; }
-    .card h2   { font-size: 1.1rem; margin: 0 0 .4rem; }
-    .meta  { color: #666; font-size: .9rem; margin: 0 0 .6rem; }
-    .price { font-weight: 600; }
-  </style>
-</head>
-<body>
-  <header>
-    <h1>Curio</h1>
-    <p>Browse courses by category</p>
-  </header>
 
-  {# The search form. method="get" + action="/courses" makes the browser request
-     /courses?category=<value> from the WEB service. The web route reads the
-     "category" query parameter because the <select> is named "category". #}
-  <form method="get" action="/courses">
-    <label for="category">Category</label>
-    <select id="category" name="category" required>
-      <option value="" disabled {% if not selected %}selected{% endif %}>Choose a category</option>
-      {% for c in categories %}
-        <option value="{{ c }}" {% if c == selected %}selected{% endif %}>{{ c }}</option>
-      {% endfor %}
-    </select>
-    <button type="submit">Search</button>
-  </form>
+{% block title %}{% if selected %}{{ selected }} courses - {% endif %}Curio{% endblock %}
+{% block nav_courses %}active{% endblock %}
 
-  {# Three states after the form: an error, no search yet, or results. #}
+{% block extra_css %}
+  .hero { background: var(--surface); border-radius: var(--radius); box-shadow: var(--shadow); padding: 28px 32px; margin-bottom: 20px; display: grid; grid-template-columns: 1fr auto; gap: 24px; align-items: end; }
+  .hero p { margin: 0; max-width: 46rem; }
+  .search { display: flex; gap: 8px; align-items: center; }
+  .search label { font-weight: 700; }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+  .chip { padding: 4px 14px; border: 2px solid var(--border-strong); border-radius: 16px; color: var(--text); font-weight: 600; background: var(--surface); }
+  .chip:hover { border-color: var(--primary); color: var(--primary); text-decoration: none; }
+  .chip.active { border-color: var(--primary); background: var(--primary); color: #fff; }
+
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 20px; }
+  .card { background: var(--surface); border-radius: var(--radius); box-shadow: var(--shadow); overflow: hidden; display: flex; flex-direction: column; transition: box-shadow .15s ease, transform .15s ease; }
+  .card:hover { box-shadow: 0 4px 16px rgba(0, 7, 22, .16); transform: translateY(-2px); }
+  .card-body { padding: 16px; display: flex; flex-direction: column; gap: 6px; flex: 1; }
+  .card-title { font-size: 16px; font-weight: 700; margin: 0; }
+  .card-title a { color: var(--text); }
+  .card-desc { color: var(--text-muted); margin: 0; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+  .card-meta { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; color: var(--text-muted); font-size: 12px; }
+  .card-foot { display: flex; justify-content: space-between; align-items: center; padding: 12px 16px; border-top: 1px solid var(--border); }
+  .price { font-size: 16px; font-weight: 700; }
+
+  .empty { text-align: center; padding: 48px 24px; }
+  .empty .icon { font-size: 36px; }
+
+  @media (max-width: 720px) { .hero { grid-template-columns: 1fr; padding: 20px; } }
+{% endblock %}
+
+{% block content %}
+  <section class="hero" aria-labelledby="page-title">
+    <div>
+      <h1 id="page-title">Explore courses</h1>
+      <p class="muted">Hands-on courses on AWS networking, security and programming. Pick a category to see what is available.</p>
+      <div class="chips" aria-label="Categories">
+        {% for c in categories %}
+          <a class="chip {% if c == selected %}active{% endif %}" href="/courses?category={{ c | urlencode }}">{{ c }}</a>
+        {% endfor %}
+      </div>
+    </div>
+
+    {# Same form as before: GET /courses?category=<value>. #}
+    <form class="search" method="get" action="/courses" role="search">
+      <label for="category">Category</label>
+      <select id="category" name="category" required>
+        <option value="" disabled {% if not selected %}selected{% endif %}>Choose a category</option>
+        {% for c in categories %}
+          <option value="{{ c }}" {% if c == selected %}selected{% endif %}>{{ c }}</option>
+        {% endfor %}
+      </select>
+      <button class="btn btn-primary" type="submit">Search</button>
+    </form>
+  </section>
+
   {% if error %}
-    <p class="error">{{ error }}</p>
+    <div class="alert alert-error" role="alert">
+      <span class="alert-icon" aria-hidden="true">!</span>
+      <div><strong>Something went wrong.</strong> {{ error }}</div>
+    </div>
 
   {% elif courses is none %}
-    <p class="empty">Pick a category and press Search.</p>
+    <div class="container empty">
+      <div class="icon" aria-hidden="true">&#128218;</div>
+      <h2>Start by choosing a category</h2>
+      <p class="muted">Select a category above to browse its courses.</p>
+    </div>
 
   {% elif courses | length == 0 %}
-    <p class="empty">No courses found in {{ selected }}.</p>
+    <div class="container empty">
+      <div class="icon" aria-hidden="true">&#128269;</div>
+      <h2>No courses in {{ selected }} yet</h2>
+      <p class="muted">Try another category.</p>
+    </div>
 
   {% else %}
-    <p class="meta">{{ courses | length }} course{{ "" if courses | length == 1 else "s" }} in {{ selected }}</p>
+    <div class="container-header" style="padding: 0 0 12px; border: 0;">
+      <h2>{{ selected }} <span class="muted" style="font-weight: 400;">({{ courses | length }})</span></h2>
+    </div>
     <div class="grid">
       {% for course in courses %}
+        {% set lesson_count = (course.lessons or []) | length %}
+        {% set url = "/courses/" ~ (course.course_id | urlencode) %}
         <article class="card">
-          <h2><a href="/courses/{{ course.course_id | urlencode }}">{{ course.title }}</a></h2>
-          {# .get() style lookups: a missing field renders as empty, not an error. #}
-          <p class="meta">{{ course.level }} &middot; {{ course.instructor }}</p>
-          <p>{{ course.description }}</p>
-          {% if course.price is not none %}
-            <p class="price">${{ "%.2f" | format(course.price | float) }}</p>
-          {% endif %}
+          <a class="thumb thumb-{{ (course.category or '') | lower }}" href="{{ url }}" aria-hidden="true" tabindex="-1">
+            {{ (course.category or 'C')[:3] | upper }}
+          </a>
+          <div class="card-body">
+            <h3 class="card-title"><a href="{{ url }}">{{ course.title }}</a></h3>
+            <p class="card-meta">
+              {% if course.level %}<span class="badge badge-grey">{{ course.level }}</span>{% endif %}
+              <span>{{ lesson_count }} lesson{{ "" if lesson_count == 1 else "s" }}</span>
+              {% if course.instructor %}<span>&middot; {{ course.instructor }}</span>{% endif %}
+            </p>
+            <p class="card-desc">{{ course.description }}</p>
+          </div>
+          <div class="card-foot">
+            <span class="price">{% if course.price is not none %}${{ "%.2f" | format(course.price | float) }}{% endif %}</span>
+            <a class="btn" href="{{ url }}">View course</a>
+          </div>
         </article>
       {% endfor %}
     </div>
   {% endif %}
-</body>
-</html>
+{% endblock %}
