@@ -33,3 +33,11 @@ variable "catalog_table_arn" {
   type        = string
 }
 variable "catalog_table_name" { type = string }
+
+variable "content_bucket_name" {
+  description = "content-bucket-name"
+  type        = string
+}
+variable "content_bucket_arn" {
+  type = string
+}
