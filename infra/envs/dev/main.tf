@@ -22,22 +22,22 @@ module "network" {
 }
 
 module "database" {
-  source = "../../modules/database"
-  providers = { aws = aws.dev}
-  environment = "dev"
-  vpc_id = module.network.vpc_id
-  private_subnet_ids = module.network.private_subnet_ids
+  source                     = "../../modules/database"
+  providers                  = { aws = aws.dev }
+  environment                = "dev"
+  vpc_id                     = module.network.vpc_id
+  private_subnet_ids         = module.network.private_subnet_ids
   allowed_security_group_ids = ["sg-081b654b614c191a5"]
 }
 
 module "dynamodb" {
-  providers = {aws = aws.dev }
-  source   = "../../modules/dynamodb"
+  providers   = { aws = aws.dev }
+  source      = "../../modules/dynamodb"
   environment = "dev"
 }
 
 module "ecr" {
-  providers = { aws = aws.dev }
+  providers           = { aws = aws.dev }
   source              = "../../modules/ecs"
   environment         = "dev"
   api_image_url       = "758373995758.dkr.ecr.ca-central-1.amazonaws.com/dev-curio-api:4734c7d"
@@ -45,9 +45,9 @@ module "ecr" {
   vpc_id              = module.network.vpc_id
   private_subnets_ids = module.network.private_subnet_ids
   vpc_cidr            = module.network.vpc_cidr
-  depends_on = [time_sleep.wait_for_ecs_slr]
-  catalog_table_arn  = module.dynamodb.catalog_table_arn
-  catalog_table_name = module.dynamodb.catalog_table_name
+  depends_on          = [time_sleep.wait_for_ecs_slr]
+  catalog_table_arn   = module.dynamodb.catalog_table_arn
+  catalog_table_name  = module.dynamodb.catalog_table_name
 }
 
 resource "aws_iam_service_linked_role" "ecs" {
@@ -61,39 +61,48 @@ resource "time_sleep" "wait_for_ecs_slr" {
 }
 
 module "s3-videos" {
-  providers = { aws = aws.dev }
-  source = "../../modules/s3"
+  providers   = { aws = aws.dev }
+  source      = "../../modules/s3"
   environment = "dev"
 }
 
 module "web_app_frontend_ecr" {
-  source   = "../../modules/ecr"
-  providers = {aws = aws.dev}
+  source      = "../../modules/ecr"
+  providers   = { aws = aws.dev }
   environment = "dev"
-  service = "web"
+  service     = "web"
 }
 
 data "aws_acm_certificate" "web" {
-  provider = aws.dev
-  domain = "dev.curio.rrdog.people.aws.dev"
-  statuses = ["ISSUED"]
+  provider    = aws.dev
+  domain      = "dev.curio.rrdog.people.aws.dev"
+  statuses    = ["ISSUED"]
   most_recent = true
 }
 
+# Who may reach the public ALB. Kept out of the public repo: the value is a
+# comma-separated list of CIDRs in an SSM String parameter in the central account,
+# created by hand. insecure_value is the non-sensitive attribute for String
+# parameters, which for_each in the module needs.
+data "aws_ssm_parameter" "web_allowed_cidrs" {
+  name = "/shopflow/config/web-allowed-cidrs"
+}
+
 module "alb_web" {
-  source   = "../../modules/alb"
-  providers = {aws = aws.dev}
-  certificate_arn = data.aws_acm_certificate.web.arn
-  environment = "dev"
-  vpc_id = module.network.vpc_id
-  vpc_cidr = module.network.vpc_cidr
-  public_subnet_ids = module.network.public_subnet_ids
-  target_port = 8000
+  source                = "../../modules/alb"
+  providers             = { aws = aws.dev }
+  certificate_arn       = data.aws_acm_certificate.web.arn
+  environment           = "dev"
+  vpc_id                = module.network.vpc_id
+  vpc_cidr              = module.network.vpc_cidr
+  public_subnet_ids     = module.network.public_subnet_ids
+  target_port           = 8000
+  allowed_ingress_cidrs = [for c in split(",", data.aws_ssm_parameter.web_allowed_cidrs.insecure_value) : trimspace(c)]
 }
 
 module "ecs_web" {
   source      = "../../modules/ecs-web"
-  providers = { aws = aws.dev }
+  providers   = { aws = aws.dev }
   environment = "dev"
   vpc_cidr    = module.network.vpc_cidr
   vpc_id      = module.network.vpc_id
@@ -102,13 +111,13 @@ module "ecs_web" {
   api_base_url          = "http://${module.ecr.api_alb_dns_name}"
   ecs_cluster_arn       = module.ecr.ecs_cluster_arn
   image_url             = "758373995758.dkr.ecr.ca-central-1.amazonaws.com/dev-curio-web:c4155c7"
-  private_subnet_ids = module.network.private_subnet_ids
+  private_subnet_ids    = module.network.private_subnet_ids
   region                = "ca-central-1"
   target_group_arn      = module.alb_web.target_group_arn
-  desired_count = 1
-  container_port = 8000
-  cpu = 256
-  memory = 512
-  log_retention_days = 7
-  depends_on = [module.alb_web]
+  desired_count         = 1
+  container_port        = 8000
+  cpu                   = 256
+  memory                = 512
+  log_retention_days    = 7
+  depends_on            = [module.alb_web]
 }

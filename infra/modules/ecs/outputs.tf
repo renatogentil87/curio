@@ -6,7 +6,7 @@ output "api_log_group_name" {
   value = aws_cloudwatch_log_group.ecs_api_curios.name
 }
 
-output "execution_role_arn"{
+output "execution_role_arn" {
   value = aws_iam_role.fargate_execution_role.arn
 }
 
@@ -22,9 +22,9 @@ output "api_target_group_arn" {
   value = aws_lb_target_group.api.arn
 }
 output "api_alb_dns_name" {
-  value = aws_lb.api.dns_name   # the internal DNS name you'll curl from inside the VPC
+  value = aws_lb.api.dns_name # the internal DNS name you'll curl from inside the VPC
 }
 
-output "ecs_cluster_id"{
+output "ecs_cluster_id" {
   value = aws_ecs_cluster.this.id
 }

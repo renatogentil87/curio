@@ -8,9 +8,9 @@ terraform {
 }
 
 resource "aws_ecr_repository" "this" {
-  name = "${var.environment}-curio-${var.service}"
+  name                 = "${var.environment}-curio-${var.service}"
   image_tag_mutability = "IMMUTABLE"
-  force_delete = false
+  force_delete         = false
 
   image_scanning_configuration {
     scan_on_push = true
@@ -21,8 +21,8 @@ resource "aws_ecr_repository" "this" {
   tags = {
     Application = "curio"
     Environment = var.environment
-    Service = var.service
-    ManagedBy = "Terraform"
+    Service     = var.service
+    ManagedBy   = "Terraform"
   }
 }
 
@@ -31,13 +31,13 @@ resource "aws_ecr_lifecycle_policy" "this" {
   policy = jsonencode({
     rules = [{
       rulePriority = 1
-      description = "Keep last ${var.keep_images} images"
+      description  = "Keep last ${var.keep_images} images"
       selection = {
-        tagStatus = "any"
-        countType = "imageCountMoreThan"
+        tagStatus   = "any"
+        countType   = "imageCountMoreThan"
         countNumber = var.keep_images
       }
-      action = {type = "expire"}
+      action = { type = "expire" }
     }]
   })
 }

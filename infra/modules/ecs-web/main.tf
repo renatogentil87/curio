@@ -10,13 +10,13 @@ terraform {
 
 ## ECS CW Log Group
 resource "aws_cloudwatch_log_group" "ecs_web_curios" {
-  name = "/ecs/${var.environment}-curio-web"
+  name              = "/ecs/${var.environment}-curio-web"
   retention_in_days = 7
 
   tags = {
     Application = "curio"
     Environment = var.environment
-    ManagedBy = "Terraform"
+    ManagedBy   = "Terraform"
   }
 }
 
@@ -26,16 +26,16 @@ resource "aws_iam_role" "fargate_execution_role" {
   assume_role_policy = jsonencode({
     Version = "2012-10-17"
     Statement = [{
-      Effect = "Allow"
-      Principal = { Service = "ecs-tasks.amazonaws.com"}
-      Action = "sts:AssumeRole"
+      Effect    = "Allow"
+      Principal = { Service = "ecs-tasks.amazonaws.com" }
+      Action    = "sts:AssumeRole"
     }]
   })
   tags = {
-      Application = "curio"
-      Environment  = var.environment
-      ManagedBy = "Terraform"
-    }
+    Application = "curio"
+    Environment = var.environment
+    ManagedBy   = "Terraform"
+  }
 }
 
 resource "aws_iam_role_policy_attachment" "fargate_task_role_policy" {
@@ -48,15 +48,15 @@ resource "aws_iam_role" "curio_task_role" {
   assume_role_policy = jsonencode({
     Version = "2012-10-17"
     Statement = [{
-      Effect = "Allow"
-      Principal = { Service = "ecs-tasks.amazonaws.com"}
-      Action = "sts:AssumeRole"
+      Effect    = "Allow"
+      Principal = { Service = "ecs-tasks.amazonaws.com" }
+      Action    = "sts:AssumeRole"
     }]
   })
   tags = {
     Application = "curio"
     Environment = var.environment
-    ManagedBy = "Terraform"
+    ManagedBy   = "Terraform"
   }
 }
 
@@ -80,56 +80,56 @@ resource "aws_iam_role_policy" "task_exec_command" {
 }
 
 resource "aws_ecs_task_definition" "web" {
-  family = "${var.environment}-curio-web"
+  family                   = "${var.environment}-curio-web"
   requires_compatibilities = ["FARGATE"]
-  network_mode = "awsvpc"
-  cpu = var.cpu
-  memory = var.memory
-  execution_role_arn = aws_iam_role.fargate_execution_role.arn
-  task_role_arn = aws_iam_role.curio_task_role.arn
+  network_mode             = "awsvpc"
+  cpu                      = var.cpu
+  memory                   = var.memory
+  execution_role_arn       = aws_iam_role.fargate_execution_role.arn
+  task_role_arn            = aws_iam_role.curio_task_role.arn
 
   runtime_platform {
     operating_system_family = "LINUX"
-    cpu_architecture = "ARM64"
+    cpu_architecture        = "ARM64"
 
   }
 
   container_definitions = jsonencode([
     {
-      name = "web"
-      image = "${var.image_url}"
-      essential = true
+      name        = "web"
+      image       = "${var.image_url}"
+      essential   = true
       environment = [{ name = "API_BASE_URL", value = var.api_base_url }]
       portMappings = [
         {
           containerPort = var.container_port
-          protocol = "tcp"
+          protocol      = "tcp"
 
-        }]
+      }]
       logConfiguration = {
         logDriver = "awslogs"
         options = {
-          "awslogs-group" = aws_cloudwatch_log_group.ecs_web_curios.name
-          "awslogs-region" = var.region
+          "awslogs-group"         = aws_cloudwatch_log_group.ecs_web_curios.name
+          "awslogs-region"        = var.region
           "awslogs-stream-prefix" = "web"
         }
       }
-    }])
+  }])
   tags = {
     Application = "curio"
     Environment = var.environment
-    ManagedBy = "Terraform"
+    ManagedBy   = "Terraform"
   }
 }
 
 
 
 resource "aws_ecs_service" "web" {
-  name            = "${var.environment}-curio-web"
-  cluster         =  var.ecs_cluster_arn
-  task_definition = aws_ecs_task_definition.web.arn
-  desired_count   = var.desired_count
-  launch_type     = "FARGATE"
+  name                   = "${var.environment}-curio-web"
+  cluster                = var.ecs_cluster_arn
+  task_definition        = aws_ecs_task_definition.web.arn
+  desired_count          = var.desired_count
+  launch_type            = "FARGATE"
   enable_execute_command = true
   network_configuration {
     subnets          = var.private_subnet_ids
@@ -171,7 +171,7 @@ resource "aws_vpc_security_group_ingress_rule" "ingress_from_webalb" {
   referenced_security_group_id = var.alb_security_group_id
   from_port                    = var.container_port
   to_port                      = var.container_port
-  security_group_id = aws_security_group.web_task.id
+  security_group_id            = aws_security_group.web_task.id
 }
 
 # endpoints on 443 for logs, and later DynamoDB/Secrets). Allow all egress.
@@ -186,5 +186,5 @@ resource "aws_vpc_security_group_egress_rule" "egress_to_internal_api_elb" {
   security_group_id = aws_security_group.web_task.id
   description       = "All outbound"
   cidr_ipv4         = var.vpc_cidr
-  ip_protocol = "-1"
+  ip_protocol       = "-1"
 }

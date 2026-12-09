@@ -18,7 +18,16 @@ from fastapi import FastAPI, HTTPException
 # `app` is the application object. uvicorn (the web server) looks for it by the
 # import path "app.main:app" — i.e. the `app` variable in this file (app/main.py).
 # The title/version just show up in the auto-generated docs at /docs.
-app = FastAPI(title="Curio API", version="0.1.0")
+# Docs are off in the container. The API is internal only, but there is no reason
+# to publish its schema. For local work, run with ENABLE_DOCS=true to get /docs.
+_docs = os.environ.get("ENABLE_DOCS", "false").lower() == "true"
+app = FastAPI(
+    title="Curio API",
+    version="0.1.0",
+    docs_url="/docs" if _docs else None,
+    redoc_url="/redoc" if _docs else None,
+    openapi_url="/openapi.json" if _docs else None,
+)
 
 
 # ---------------------------------------------------------------------------
