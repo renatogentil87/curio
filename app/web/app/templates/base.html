@@ -1,0 +1,134 @@
+<!doctype html>
+{#
+  base.html - shared page shell for every Curio page (Jinja2, WEB tier).
+
+  Child templates use {% extends "base.html" %} and fill these blocks:
+    title        text for the browser tab
+    breadcrumbs  optional breadcrumb trail under the nav bar
+    content      the page body
+
+  The look follows a console-style design: dark top navigation, light gray page
+  background, white "containers" with thin borders, blue primary actions.
+  Everything is inline and self-contained: no external fonts, CSS or JavaScript,
+  so the site loads no third-party code.
+#}
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Curio{% endblock %}</title>
+  <style>
+    :root {
+      --nav-bg: #0f1b2a;
+      --nav-text: #d1d5db;
+      --page-bg: #f2f3f3;
+      --surface: #ffffff;
+      --text: #000716;
+      --text-muted: #5f6b7a;
+      --border: #e9ebed;
+      --border-strong: #c6c6cd;
+      --primary: #0972d3;
+      --primary-hover: #033160;
+      --success-bg: #f2fcf3; --success-text: #037f0c;
+      --error-bg: #fff7f7;   --error-text: #d91515; --error-border: #d91515;
+      --info-bg: #f2f8fd;    --info-text: #0972d3;
+      --radius: 12px;
+      --radius-sm: 8px;
+      --shadow: 0 1px 1px rgba(0, 7, 22, .12), 0 0 1px rgba(0, 7, 22, .12);
+      --font: "Open Sans", "Helvetica Neue", Roboto, Arial, system-ui, sans-serif;
+    }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; }
+    body { font-family: var(--font); font-size: 14px; line-height: 1.5; color: var(--text); background: var(--page-bg); }
+    a { color: var(--primary); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    :focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; border-radius: 4px; }
+
+    /* ---------- Top navigation ---------- */
+    .topnav { background: var(--nav-bg); color: var(--nav-text); }
+    .topnav-inner { max-width: 1200px; margin: 0 auto; padding: 0 24px; height: 48px; display: flex; align-items: center; gap: 24px; }
+    .brand { display: flex; align-items: center; gap: 10px; color: #fff; font-weight: 700; font-size: 16px; }
+    .brand:hover { text-decoration: none; }
+    .brand-mark { width: 26px; height: 26px; border-radius: 6px; background: linear-gradient(135deg, #ff9900, #ec7211); display: grid; place-items: center; color: #0f1b2a; font-size: 14px; font-weight: 800; }
+    .topnav nav { display: flex; gap: 20px; }
+    .topnav nav a { color: var(--nav-text); font-weight: 600; }
+    .topnav nav a:hover { color: #fff; text-decoration: none; }
+    .topnav nav a.active { color: #fff; box-shadow: inset 0 -3px 0 #ff9900; padding-bottom: 12px; padding-top: 15px; }
+    .topnav .spacer { flex: 1; }
+    .topnav .env { font-size: 12px; color: #fff; background: #414d5c; padding: 2px 8px; border-radius: 4px; letter-spacing: .02em; }
+
+    /* ---------- Layout ---------- */
+    .breadcrumbs { max-width: 1200px; margin: 0 auto; padding: 16px 24px 0; color: var(--text-muted); font-size: 14px; }
+    .breadcrumbs a { color: var(--primary); }
+    .breadcrumbs span[aria-hidden] { margin: 0 8px; color: var(--border-strong); }
+    main { max-width: 1200px; margin: 0 auto; padding: 16px 24px 48px; }
+    h1 { font-size: 28px; line-height: 1.25; margin: 0 0 6px; font-weight: 700; }
+    h2 { font-size: 20px; margin: 0 0 12px; font-weight: 700; }
+    h3 { font-size: 16px; margin: 0 0 8px; font-weight: 700; }
+    .muted { color: var(--text-muted); }
+
+    /* ---------- Containers ---------- */
+    .container { background: var(--surface); border-radius: var(--radius); box-shadow: var(--shadow); }
+    .container-header { padding: 16px 20px; border-bottom: 1px solid var(--border); display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+    .container-header h2 { margin: 0; }
+    .container-body { padding: 20px; }
+
+    /* ---------- Buttons and form controls ---------- */
+    .btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 6px 20px; min-height: 34px; border-radius: 20px; font: inherit; font-weight: 700; cursor: pointer; border: 2px solid var(--primary); background: var(--surface); color: var(--primary); }
+    .btn:hover { text-decoration: none; background: #f0fbff; color: var(--primary-hover); border-color: var(--primary-hover); }
+    .btn-primary { background: var(--primary); color: #fff; }
+    .btn-primary:hover { background: var(--primary-hover); border-color: var(--primary-hover); color: #fff; }
+    .btn[disabled], .btn[aria-disabled="true"] { background: #e9ebed; border-color: #e9ebed; color: #9ba7b6; cursor: not-allowed; }
+    .btn-block { width: 100%; }
+    select { font: inherit; padding: 6px 12px; min-height: 34px; border: 2px solid #7d8998; border-radius: var(--radius-sm); background: var(--surface); color: var(--text); }
+
+    /* ---------- Alerts ---------- */
+    .alert { display: flex; gap: 10px; padding: 12px 16px; border-radius: var(--radius-sm); border: 2px solid; margin-bottom: 16px; }
+    .alert-error { background: var(--error-bg); border-color: var(--error-border); }
+    .alert-error .alert-icon { color: var(--error-text); }
+    .alert-info { background: var(--info-bg); border-color: var(--info-text); }
+    .alert-info .alert-icon { color: var(--info-text); }
+    .alert-icon { font-weight: 800; }
+
+    /* ---------- Badges ---------- */
+    .badge { display: inline-block; font-size: 12px; font-weight: 700; padding: 2px 10px; border-radius: 12px; white-space: nowrap; }
+    .badge-grey { background: #e9ebed; color: #414d5c; }
+    .badge-green { background: var(--success-bg); color: var(--success-text); border: 1px solid #c6ecca; }
+    .badge-blue { background: var(--info-bg); color: var(--info-text); border: 1px solid #b8dcf7; }
+
+    /* ---------- Course thumbnails (no images yet: a gradient per category) ---------- */
+    .thumb { aspect-ratio: 16 / 9; display: grid; place-items: center; color: #fff; font-size: 30px; font-weight: 800; letter-spacing: .04em; background: linear-gradient(135deg, #414d5c, #0f1b2a); }
+    .thumb-networking  { background: linear-gradient(135deg, #0972d3, #033160); }
+    .thumb-security    { background: linear-gradient(135deg, #d91515, #5f0b0b); }
+    .thumb-programming { background: linear-gradient(135deg, #037f0c, #01350a); }
+
+    /* ---------- Footer ---------- */
+    footer { border-top: 1px solid var(--border-strong); color: var(--text-muted); font-size: 12px; }
+    footer .inner { max-width: 1200px; margin: 0 auto; padding: 16px 24px; }
+
+    {% block extra_css %}{% endblock %}
+  </style>
+</head>
+<body>
+  <header class="topnav">
+    <div class="topnav-inner">
+      <a class="brand" href="/"><span class="brand-mark" aria-hidden="true">C</span>Curio</a>
+      <nav aria-label="Main">
+        <a href="/courses" class="{% block nav_courses %}{% endblock %}">Browse courses</a>
+      </nav>
+      <div class="spacer"></div>
+      <span class="env" title="Environment">dev</span>
+    </div>
+  </header>
+
+  {% block breadcrumbs %}{% endblock %}
+
+  <main>
+    {% block content %}{% endblock %}
+  </main>
+
+  <footer>
+    <div class="inner">Curio learning platform &middot; sample content for learning purposes</div>
+  </footer>
+</body>
+</html>

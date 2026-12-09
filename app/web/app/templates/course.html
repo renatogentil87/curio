@@ -1,79 +1,127 @@
-<!doctype html>
+{% extends "base.html" %}
 {#
-  course.html - one course and its lesson list (Jinja2, rendered by the WEB tier).
+  course.html - one course and its lessons.
 
-  The web route passes these variables in its context:
+  Context from the web route:
     course   the course dict from the API (GET /courses/{course_id}), or None
     error    a short message when the course could not be loaded, or None
 
-  Fields used from the course item (catalog seed): course_id, category, title,
-  description, level, instructor, price, lessons[] (lesson_id, title, free).
+  Fields used: course_id, category, title, description, level, instructor, price,
+  lessons[] (lesson_id, title, free).
 
-  Lessons are not links yet. They become links when the lesson route (access
-  pattern 3, S3 content) exists. Paid lessons stay locked until sign-in and
-  enrollment exist.
+  Lessons are not links yet: they become links when the lesson route (access
+  pattern 3) exists. Enrollment is shown but disabled until sign-in and checkout
+  exist.
 #}
-<html lang="en">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>{% if course %}{{ course.title }} - {% endif %}Curio</title>
-  <style>
-    body   { font-family: system-ui, sans-serif; max-width: 52rem; margin: 2rem auto; padding: 0 1rem; color: #222; }
-    header { display: flex; align-items: baseline; gap: 1rem; border-bottom: 1px solid #ddd; margin-bottom: 1.5rem; }
-    header h1 { margin: 0 0 .5rem; }
-    header a  { color: inherit; text-decoration: none; }
-    .back  { display: inline-block; margin-bottom: 1rem; }
-    .error { background: #fdecea; border: 1px solid #f5c2c0; padding: .75rem; border-radius: 6px; }
-    .meta  { color: #666; font-size: .9rem; margin: 0 0 .6rem; }
-    .price { font-weight: 600; font-size: 1.1rem; }
-    ol.lessons { padding-left: 1.5rem; }
-    ol.lessons li { padding: .5rem 0; border-bottom: 1px solid #eee; display: flex; justify-content: space-between; gap: 1rem; }
-    .badge { font-size: .8rem; padding: .1rem .5rem; border-radius: 999px; white-space: nowrap; }
-    .free   { background: #e6f4ea; color: #1e6b34; }
-    .locked { background: #f1f3f4; color: #555; }
-  </style>
-</head>
-<body>
-  <header>
-    <h1><a href="/">Curio</a></h1>
-  </header>
 
+{% block title %}{% if course %}{{ course.title }} - {% endif %}Curio{% endblock %}
+{% block nav_courses %}active{% endblock %}
+
+{% block breadcrumbs %}
+  <nav class="breadcrumbs" aria-label="Breadcrumb">
+    <a href="/">Curio</a><span aria-hidden="true">&rsaquo;</span>
+    {% if course %}
+      <a href="/courses?category={{ course.category | urlencode }}">{{ course.category }}</a><span aria-hidden="true">&rsaquo;</span>
+      <span aria-current="page">{{ course.title }}</span>
+    {% else %}
+      <a href="/courses">Courses</a><span aria-hidden="true">&rsaquo;</span>
+      <span aria-current="page">Not available</span>
+    {% endif %}
+  </nav>
+{% endblock %}
+
+{% block extra_css %}
+  .layout { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 20px; align-items: start; }
+  .course-head { padding: 24px; }
+  .course-head p.lead { font-size: 16px; margin: 12px 0 0; }
+  .facts { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; color: var(--text-muted); margin-top: 12px; }
+
+  .lessons { list-style: none; margin: 0; padding: 0; }
+  .lesson { display: grid; grid-template-columns: 36px 1fr auto; gap: 12px; align-items: center; padding: 12px 20px; border-top: 1px solid var(--border); }
+  .lesson:first-child { border-top: 0; }
+  .lesson-num { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; font-size: 12px; font-weight: 700; background: #e9ebed; color: #414d5c; }
+  .lesson.free .lesson-num { background: var(--success-bg); color: var(--success-text); }
+  .lesson-title { font-weight: 600; }
+  .lesson.locked .lesson-title { color: var(--text-muted); }
+
+  .sidebar { position: sticky; top: 16px; }
+  .sidebar .thumb { border-radius: var(--radius) var(--radius) 0 0; }
+  .sidebar .price { font-size: 28px; font-weight: 700; margin: 0 0 12px; }
+  .sidebar ul { list-style: none; padding: 0; margin: 16px 0 0; display: grid; gap: 8px; }
+  .sidebar li { display: flex; justify-content: space-between; gap: 12px; }
+  .sidebar li span:first-child { color: var(--text-muted); }
+  .hint { font-size: 12px; color: var(--text-muted); text-align: center; margin: 8px 0 0; }
+
+  @media (max-width: 900px) { .layout { grid-template-columns: 1fr; } .sidebar { position: static; } }
+{% endblock %}
+
+{% block content %}
   {% if error %}
-    <p class="error">{{ error }}</p>
-    <a class="back" href="/courses">&larr; Back to search</a>
+    <div class="alert alert-error" role="alert">
+      <span class="alert-icon" aria-hidden="true">!</span>
+      <div><strong>{{ error }}</strong> <a href="/courses">Back to courses</a></div>
+    </div>
 
   {% elif course %}
-    {# Back to the same results the user came from. The category is put in the
-       URL with the urlencode filter so a value with spaces or & stays one
-       parameter. #}
-    <a class="back" href="/courses?category={{ course.category | urlencode }}">&larr; Back to {{ course.category }}</a>
-
-    <h2>{{ course.title }}</h2>
-    <p class="meta">{{ course.category }} &middot; {{ course.level }} &middot; {{ course.instructor }}</p>
-    <p>{{ course.description }}</p>
-    {% if course.price is not none %}
-      <p class="price">${{ "%.2f" | format(course.price | float) }}</p>
-    {% endif %}
-
     {% set lessons = course.lessons or [] %}
-    <h3>Lessons ({{ lessons | length }})</h3>
-    {% if lessons %}
-      <ol class="lessons">
-        {% for lesson in lessons %}
-          <li>
-            <span>{{ lesson.title }}</span>
-            {% if lesson.free %}
-              <span class="badge free">Free preview</span>
-            {% else %}
-              <span class="badge locked">&#128274; Enroll to unlock</span>
-            {% endif %}
-          </li>
-        {% endfor %}
-      </ol>
-    {% else %}
-      <p class="meta">No lessons yet.</p>
-    {% endif %}
+    {% set free_count = lessons | selectattr("free") | list | length %}
+
+    <div class="layout">
+      <div style="display: grid; gap: 20px;">
+        <section class="container course-head" aria-labelledby="course-title">
+          <span class="badge badge-blue">{{ course.category }}</span>
+          <h1 id="course-title" style="margin-top: 10px;">{{ course.title }}</h1>
+          <p class="lead">{{ course.description }}</p>
+          <div class="facts">
+            {% if course.level %}<span class="badge badge-grey">{{ course.level }}</span>{% endif %}
+            {% if course.instructor %}<span>Instructor: <strong style="color: var(--text);">{{ course.instructor }}</strong></span>{% endif %}
+            <span>{{ lessons | length }} lesson{{ "" if lessons | length == 1 else "s" }}</span>
+            {% if free_count %}<span>{{ free_count }} free preview{{ "" if free_count == 1 else "s" }}</span>{% endif %}
+          </div>
+        </section>
+
+        <section class="container" aria-labelledby="content-title">
+          <div class="container-header">
+            <h2 id="content-title">Course content</h2>
+            <span class="muted">{{ lessons | length }} lessons</span>
+          </div>
+          {% if lessons %}
+            <ol class="lessons">
+              {% for lesson in lessons %}
+                <li class="lesson {{ 'free' if lesson.free else 'locked' }}">
+                  <span class="lesson-num" aria-hidden="true">{{ loop.index }}</span>
+                  <span class="lesson-title">{{ lesson.title }}</span>
+                  {% if lesson.free %}
+                    <span class="badge badge-green">Free preview</span>
+                  {% else %}
+                    <span class="badge badge-grey"><span aria-hidden="true">&#128274;</span> Locked</span>
+                  {% endif %}
+                </li>
+              {% endfor %}
+            </ol>
+          {% else %}
+            <div class="container-body muted">No lessons yet.</div>
+          {% endif %}
+        </section>
+      </div>
+
+      <aside class="container sidebar" aria-label="Enrollment">
+        <div class="thumb thumb-{{ (course.category or '') | lower }}" aria-hidden="true">{{ (course.category or 'C')[:3] | upper }}</div>
+        <div class="container-body">
+          {% if course.price is not none %}
+            <p class="price">${{ "%.2f" | format(course.price | float) }}</p>
+          {% endif %}
+          {# Enrollment needs sign-in and checkout (roadmap steps 16-18). #}
+          <button class="btn btn-primary btn-block" type="button" disabled>Enroll</button>
+          <p class="hint">Enrollment opens when sign-in is available.</p>
+          <ul>
+            <li><span>Lessons</span><span>{{ lessons | length }}</span></li>
+            <li><span>Free previews</span><span>{{ free_count }}</span></li>
+            {% if course.level %}<li><span>Level</span><span>{{ course.level }}</span></li>{% endif %}
+            {% if course.instructor %}<li><span>Instructor</span><span>{{ course.instructor }}</span></li>{% endif %}
+          </ul>
+        </div>
+      </aside>
+    </div>
   {% endif %}
-</body>
-</html>
+{% endblock %}
