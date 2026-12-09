@@ -31,7 +31,6 @@
   .card-desc { color: var(--text-muted); margin: 0; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
   .card-meta { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; color: var(--text-muted); font-size: 12px; }
   .card-foot { display: flex; justify-content: space-between; align-items: center; padding: 12px 16px; border-top: 1px solid var(--border); }
-  .price { font-size: 16px; font-weight: 700; }
 
   .empty { text-align: center; padding: 48px 24px; }
   .empty .icon { font-size: 36px; }
@@ -43,7 +42,7 @@
   <section class="hero" aria-labelledby="page-title">
     <div>
       <h1 id="page-title">Explore courses</h1>
-      <p class="muted">Hands-on courses on AWS networking, security and programming. Pick a category to see what is available.</p>
+      <p class="muted">Courses on AWS networking, security and programming. Pick a category to browse the catalog.</p>
       <div class="chips" aria-label="Categories">
         {% for c in categories %}
           <a class="chip {% if c == selected %}active{% endif %}" href="/courses?category={{ c | urlencode }}">{{ c }}</a>
@@ -100,13 +99,12 @@
             <h3 class="card-title"><a href="{{ url }}">{{ course.title }}</a></h3>
             <p class="card-meta">
               {% if course.level %}<span class="badge badge-grey">{{ course.level }}</span>{% endif %}
-              <span>{{ lesson_count }} lesson{{ "" if lesson_count == 1 else "s" }}</span>
-              {% if course.instructor %}<span>&middot; {{ course.instructor }}</span>{% endif %}
+              {% if course.instructor %}<span>{{ course.instructor }}</span>{% endif %}
             </p>
             <p class="card-desc">{{ course.description }}</p>
           </div>
           <div class="card-foot">
-            <span class="price">{% if course.price is not none %}${{ "%.2f" | format(course.price | float) }}{% endif %}</span>
+            <span class="muted">{{ lesson_count }} lesson{{ "" if lesson_count == 1 else "s" }}</span>
             <a class="btn" href="{{ url }}">View course</a>
           </div>
         </article>
