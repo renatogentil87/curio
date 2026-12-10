@@ -91,17 +91,18 @@ data "aws_ssm_parameter" "web_allowed_cidrs" {
 }
 
 module "alb_web" {
-  source            = "../../modules/alb"
-  providers         = { aws = aws.dev }
-  certificate_arn   = data.aws_acm_certificate.web.arn
-  environment       = "dev"
-  vpc_id            = module.network.vpc_id
-  vpc_cidr          = module.network.vpc_cidr
-  public_subnet_ids = module.network.public_subnet_ids
-  target_port       = 8000
-  allowed_ingress_cidrs = [
-    for c in split(",", replace(data.aws_ssm_parameter.web_allowed_cidrs.insecure_value, "\n", ",")) :
-  trimspace(c) if trimspace(c) != ""]
+  source                = "../../modules/alb"
+  providers = { aws = aws.dev }
+  certificate_arn       = data.aws_acm_certificate.web.arn
+  environment           = "dev"
+  vpc_id                = module.network.vpc_id
+  vpc_cidr              = module.network.vpc_cidr
+  public_subnet_ids     = module.network.public_subnet_ids
+  target_port           = 8000
+  allowed_ingress_cidrs = ["0.0.0.0/0"]
+  cognito_user_pool = module.cognito.cognito_user_pool
+  pool_client_id    = module.cognito.client_id
+  pool_domain       = module.cognito.domain
 }
 
 module "ecs_web" {
@@ -124,4 +125,10 @@ module "ecs_web" {
   memory                = 512
   log_retention_days    = 7
   depends_on            = [module.alb_web]
+}
+
+module "cognito" {
+  providers = {aws = aws.dev }
+  source        = "../../modules/cognito"
+  environment   = "dev"
 }
