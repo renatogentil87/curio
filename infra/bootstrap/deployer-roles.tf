@@ -175,6 +175,12 @@ data "aws_iam_policy_document" "deployer_perms" {
     actions   = ["acm:*"]
     resources = ["*"]
   }
+  statement {
+    sid = "CognitoPermissions"
+    effect = "Allow"
+    actions = ["cognito:*"]
+    resources = ["*"]
+  }
 
 
 }

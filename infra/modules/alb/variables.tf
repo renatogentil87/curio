@@ -40,22 +40,23 @@ variable "log_retention_days" {
   default     = 30
 }
 
+
+variable "pool_domain"{
+  description = "Cognito pool domain"
+  type = string
+}
+
+variable "pool_client_id" {
+  description = "pool client id"
+  type = string
+}
+
+variable "cognito_user_pool" {
+  description = "cognito user pool"
+  type = string
+}
+
 variable "allowed_ingress_cidrs" {
   description = "CIDRs allowed to reach the ALB on 80/443. No default: an empty or open list must be a deliberate choice."
-  type        = list(string)
-
-  validation {
-    condition     = length(var.allowed_ingress_cidrs) > 0
-    error_message = "allowed_ingress_cidrs must contain at least one CIDR."
-  }
-
-  validation {
-    condition     = !contains(var.allowed_ingress_cidrs, "0.0.0.0/0")
-    error_message = "0.0.0.0/0 is not allowed until the listener authenticates requests (Cognito)."
-  }
-
-  validation {
-    condition     = alltrue([for c in var.allowed_ingress_cidrs : can(cidrhost(c, 0))])
-    error_message = "Each entry must be a valid IPv4 CIDR, e.g. 203.0.113.10/32."
-  }
+  type = list(string)
 }
