@@ -22,8 +22,8 @@ resource "aws_cognito_user_pool_client" "curio-client" {
   allowed_oauth_flows                  = ["code"]
   allowed_oauth_scopes                 = ["openid"]
   supported_identity_providers         = ["COGNITO"]
-  callback_urls                        = ["https://${var.environment}.curio.rrdog.people.aws.dev/oauth2/idpresponse" ]
-  logout_urls = ["https://${var.environment}.curio.rrdog.people.aws.dev/signed-out"]
+  callback_urls                        = ["https://${var.environment}.curio.rrdog.people.aws.dev/oauth2/idpresponse"]
+  logout_urls                          = ["https://${var.environment}.curio.rrdog.people.aws.dev/signed-out"]
 }
 
 resource "aws_cognito_user_pool_domain" "curio-domain" {

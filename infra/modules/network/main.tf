@@ -10,7 +10,7 @@ terraform {
 
 moved {
   from = aws_route_table.private_rt
-  to = aws_route_table.private_rt[0]
+  to   = aws_route_table.private_rt[0]
 }
 
 data "aws_region" "current" {}
@@ -29,8 +29,8 @@ resource "aws_vpc" "this" {
 resource "aws_internet_gateway" "this" {
   vpc_id = aws_vpc.this.id
   tags = {
-    Name      = "${var.environment}-igw"
-    ManagedBy = "Terraform"
+    Name        = "${var.environment}-igw"
+    ManagedBy   = "Terraform"
     Environment = "${var.environment}"
   }
 }
@@ -43,8 +43,8 @@ resource "aws_subnet" "public" {
   map_public_ip_on_launch = true
 
   tags = {
-    Name      = "${var.environment}-public-${var.azs[count.index]}"
-    ManagedBy = "Terraform"
+    Name        = "${var.environment}-public-${var.azs[count.index]}"
+    ManagedBy   = "Terraform"
     Environment = "${var.environment}"
   }
 }
@@ -56,8 +56,8 @@ resource "aws_subnet" "private" {
   availability_zone = var.azs[count.index]
 
   tags = {
-    Name      = "${var.environment}-private-${var.azs[count.index]}"
-    ManagedBy = "Terraform"
+    Name        = "${var.environment}-private-${var.azs[count.index]}"
+    ManagedBy   = "Terraform"
     Environment = "${var.environment}"
   }
 }
@@ -71,23 +71,23 @@ resource "aws_route_table" "public" {
   }
 
   tags = {
-    Name      = "${var.environment}-public-rt"
-    ManagedBy = "Terraform"
+    Name        = "${var.environment}-public-rt"
+    ManagedBy   = "Terraform"
     Environment = "${var.environment}"
   }
 }
 
 resource "aws_route_table" "private_rt" {
   vpc_id = aws_vpc.this.id
-  count = length(aws_nat_gateway.this)
+  count  = length(aws_nat_gateway.this)
   route {
 
-    cidr_block = "0.0.0.0/0"
+    cidr_block     = "0.0.0.0/0"
     nat_gateway_id = aws_nat_gateway.this[count.index].id
   }
   tags = {
-    ManagedBy = "Terraform"
-    Name = "${var.environment}-private-rt"
+    ManagedBy   = "Terraform"
+    Name        = "${var.environment}-private-rt"
     Application = "curio"
   }
 }
@@ -187,27 +187,27 @@ resource "aws_vpc_endpoint" "ssm_messages_curio" {
 
 ## NAT Gateway Config
 resource "aws_nat_gateway" "this" {
-  count          = length(aws_subnet.public)
-  allocation_id = aws_eip.eip[count.index].id
-  subnet_id = aws_subnet.public[count.index].id
+  count             = length(aws_subnet.public)
+  allocation_id     = aws_eip.eip[count.index].id
+  subnet_id         = aws_subnet.public[count.index].id
   connectivity_type = "public"
 
   tags = {
-    "ManagedBy" = "Terraform",
+    "ManagedBy"   = "Terraform",
     "Environment" = "${var.environment}"
     "Application" = "curio"
-    "Name" = "${var.environment}-nat-eip=${var.azs[count.index]}"
+    "Name"        = "${var.environment}-nat-eip=${var.azs[count.index]}"
   }
   depends_on = [aws_internet_gateway.this]
 }
 
 resource "aws_eip" "eip" {
-  count = length(aws_subnet.public)
+  count  = length(aws_subnet.public)
   domain = "vpc"
-   tags = {
-    "ManagedBy" = "Terraform",
+  tags = {
+    "ManagedBy"   = "Terraform",
     "Environment" = "${var.environment}"
     "Application" = "curio"
-    "Name" = "${var.environment}-nat-eip=${var.azs[count.index]}"
+    "Name"        = "${var.environment}-nat-eip=${var.azs[count.index]}"
   }
 }

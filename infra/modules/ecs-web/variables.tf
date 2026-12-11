@@ -100,5 +100,5 @@ variable "logout_url" {
 
 variable "alb_arn" {
   description = "alb arn"
-  type = string
+  type        = string
 }

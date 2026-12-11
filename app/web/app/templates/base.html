@@ -144,7 +144,7 @@
          No `user` -> no menu and nothing personal on the page. #}
       {% block topnav_right %}
         {% if user %}
-          {% set display_name = user.name or user.email %}
+          {% set display_name = user.name or user.email or user.username or "Signed in" %}
           <details class="user-menu">
             <summary aria-label="Account menu for {{ display_name }}">
               <span class="avatar" aria-hidden="true">{{ (display_name or "?")[:1] | upper }}</span>

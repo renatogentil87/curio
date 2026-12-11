@@ -100,12 +100,12 @@ resource "aws_ecs_task_definition" "web" {
       image     = "${var.image_url}"
       essential = true
       environment = [
-        { name = "API_BASE_URL",     value = var.api_base_url },
-        { name = "COGNITO_DOMAIN",   value = var.cognito_domain },
-        { name = "CLIENT_ID",        value = var.client_id },
-        { name = "LOGOUT_URL",       value = var.logout_url },
+        { name = "API_BASE_URL", value = var.api_base_url },
+        { name = "COGNITO_DOMAIN", value = var.cognito_domain },
+        { name = "CLIENT_ID", value = var.client_id },
+        { name = "LOGOUT_URL", value = var.logout_url },
         { name = "EXPECTED_ALB_ARN", value = var.alb_arn },
-        { name = "AWS_REGION",       value = var.region },
+        { name = "AWS_REGION", value = var.region },
       ]
       portMappings = [
         {

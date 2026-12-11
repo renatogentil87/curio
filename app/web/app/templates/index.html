@@ -42,7 +42,7 @@
   <section class="hero" aria-labelledby="page-title">
     <div>
       {% if user and not selected %}
-        <p class="muted" style="margin-bottom: 4px;">Welcome back, {{ user.name or user.email }}</p>
+        <p class="muted" style="margin-bottom: 4px;">Welcome back, {{ user.name or user.email or user.username or "there" }}</p>
       {% endif %}
       <h1 id="page-title">Explore courses</h1>
       <p class="muted">Courses on AWS networking, security and programming. Pick a category to browse the catalog.</p>
