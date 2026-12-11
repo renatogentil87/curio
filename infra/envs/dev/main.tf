@@ -127,7 +127,7 @@ module "ecs_web" {
   depends_on            = [module.alb_web]
   client_id             = module.cognito.client_id
   cognito_domain        = "https://${module.cognito.cognito_domain}.auth.ca-central-1.amazoncognito.com"
-  logout_url            = "https://${var.environment}.curio.rrdog.people.aws.dev/signed-out"
+  logout_url            = "https://dev.curio.rrdog.people.aws.dev/signed-out"
 }
 
 module "cognito" {
