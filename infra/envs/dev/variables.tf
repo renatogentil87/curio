@@ -23,7 +23,3 @@ variable "region" {
   type        = string
 }
 
-variable "environment" {
-  description = "Stage environment"
-  type        = string
-}
