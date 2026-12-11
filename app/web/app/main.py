@@ -1,25 +1,177 @@
 import logging
 import os
+import re
+import time
 from pathlib import Path
 from urllib.parse import urlencode
 
 import httpx
-from fastapi import FastAPI, Request, params
+import jwt
+from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.responses import HTMLResponse
 from starlette.responses import RedirectResponse
 from starlette.templating import Jinja2Templates
 
 log = logging.getLogger("curio.web")
 
-API_BASE_URL= os.environ["API_BASE_URL"]
+# ---------- Settings (all required: a missing one stops the app at start) ----------
+API_BASE_URL = os.environ["API_BASE_URL"]
 CATEGORIES = ["Networking", "Security", "Programming"]
+
+# Sign-out: Cognito's logout endpoint, our app client, and where Cognito
+# sends the browser afterwards (must be in the app client's logout_urls).
 COGNITO_DOMAIN = os.environ["COGNITO_DOMAIN"]
 CLIENT_ID = os.environ["CLIENT_ID"]
 LOGOUT_URL = os.environ["LOGOUT_URL"]
+
+# The ALB's session cookie (default name), split into up to 4 shards.
 ALB_SESSION_COOKIES = [f"AWSELBAuthSessionCookie-{i}" for i in range(4)]
 
-# No interactive docs or OpenAPI schema: the web tier serves HTML to browsers,
-# and publishing /docs and /openapi.json on the public site was an AppSec finding.
+# Identity: the ARN of OUR public ALB. Tokens signed by any other ALB are rejected.
+ALB_ARN = os.environ["EXPECTED_ALB_ARN"]
+
+# ECS sets AWS_REGION in the container; set it yourself when running locally.
+AWS_REGION = os.environ["AWS_REGION"]
+
+# Where the ALB publishes the public keys it signs x-amzn-oidc-data with.
+# One key per key ID ("kid"). No trailing slash: the kid is appended as /<kid>.
+ALB_KEYS_URL = f"https://public-keys.auth.elb.{AWS_REGION}.amazonaws.com"
+
+# The kid comes from the request, so an attacker controls it. Only accept a
+# UUID, so it can't change the path of the URL we fetch.
+KID_PATTERN = re.compile(
+    r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+    re.IGNORECASE,
+)
+
+# Separate client for the key endpoint: short timeout, no base URL.
+keys_http = httpx.Client(timeout=httpx.Timeout(timeout=3.0))
+
+# Keys already fetched, by kid. A kid's key never changes, so caching is safe.
+_alb_keys: dict[str, str] = {}
+
+
+# ---------- Identity: verify the user the ALB signed in ----------
+
+class IdentityError(Exception):
+    """The request has no identity we can verify. The caller returns 401."""
+
+
+def get_alb_public_key(kid: str) -> str:
+    """Return the ALB's public key (PEM text) for this key ID.
+
+    Raises IdentityError on any problem. It never returns a default key,
+    because a fallback key would let unverified requests through.
+    """
+    # 1. Reject anything that isn't a UUID before it goes into a URL.
+    if not isinstance(kid, str) or not KID_PATTERN.match(kid):
+        raise IdentityError("invalid key id")
+
+    # 2. Already fetched: no network call.
+    if kid in _alb_keys:
+        return _alb_keys[kid]
+
+    # 3. Fetch it. Timeouts, connection errors and 4xx/5xx all become
+    #    IdentityError, so the request fails closed.
+    try:
+        res = keys_http.get(f"{ALB_KEYS_URL}/{kid}")
+        res.raise_for_status()
+    except httpx.HTTPError as e:
+        raise IdentityError("could not fetch ALB public key") from e
+
+    # 4. Check it looks like a public key before trusting or caching it.
+    pem = res.text
+    if not pem.startswith("-----BEGIN PUBLIC KEY-----"):
+        raise IdentityError("ALB public key response is not a PEM key")
+
+    _alb_keys[kid] = pem
+    return pem
+
+
+def verify_alb_identity(token: str | None) -> dict:
+    """Verify x-amzn-oidc-data and return the signed-in user.
+
+    Raises IdentityError if anything is missing or wrong. The caller turns
+    that into a 401, so an unverified request never gets a page.
+    """
+    if not token:
+        raise IdentityError("missing x-amzn-oidc-data header")
+
+    # 1. Read the token's HEADER without verifying it yet. We only use it to
+    #    decide whether to continue and which key to fetch. Nothing in it is
+    #    trusted until the signature check in step 3 passes.
+    try:
+        header = jwt.get_unverified_header(token)
+    except jwt.InvalidTokenError as e:
+        raise IdentityError("malformed token") from e
+
+    # 2. Cheap checks before any network call.
+    #    alg:    the ALB always signs with ES256. Never use the alg the token names.
+    #    signer: must be OUR load balancer's ARN, not any ALB in any account.
+    #    client: must be our Cognito app client.
+    #    exp:    the ALB puts the expiry in the token HEADER, not the payload,
+    #            so jwt.decode below would not check it. We check it here.
+    if header.get("alg") != "ES256":
+        raise IdentityError("unexpected algorithm")
+    if header.get("signer") != ALB_ARN:
+        raise IdentityError("token not signed by our ALB")
+    if header.get("client") != CLIENT_ID:
+        raise IdentityError("token issued for another app client")
+    try:
+        exp = int(header.get("exp"))
+    except (TypeError, ValueError) as e:
+        raise IdentityError("token has no valid expiry") from e
+    if exp <= time.time():
+        raise IdentityError("token expired")
+
+    # 3. Verify the signature with the ALB's public key for this kid.
+    #    algorithms=["ES256"] pins the algorithm, so a token that claims
+    #    another one (for example HS256) is rejected.
+    key = get_alb_public_key(header.get("kid"))
+    try:
+        claims = jwt.decode(token, key=key, algorithms=["ES256"])
+    except jwt.InvalidTokenError as e:
+        raise IdentityError("invalid signature or claims") from e
+
+    # 4. Only now are the claims trusted. sub is the stable user ID.
+    sub = claims.get("sub")
+    if not sub:
+        raise IdentityError("token has no subject")
+
+    groups = claims.get("cognito:groups") or []
+    if isinstance(groups, str):
+        groups = [groups]
+
+    return {
+        "sub": sub,
+        "email": claims.get("email"),
+        "name": claims.get("given_name"),
+        "roles": sorted(groups),
+    }
+
+
+def current_user(request: Request) -> dict:
+    """FastAPI dependency: the verified signed-in user, or a 401.
+
+    Add it to every route that shows anything to a signed-in user:
+        def page(request: Request, user: dict = Depends(current_user)): ...
+
+    In normal use the ALB has already signed the user in, so a failure here
+    means a misconfiguration or a request that didn't come through the ALB.
+    """
+    try:
+        return verify_alb_identity(request.headers.get("x-amzn-oidc-data"))
+    except IdentityError as e:
+        # Log the reason only. Never the header or claims: they hold personal data.
+        log.warning("identity check failed: %s path=%s", e, request.url.path)
+        raise HTTPException(status_code=401, detail="Not signed in")
+
+
+# Pages that show a user's data must not be stored by the browser, so the
+# back button after sign-out doesn't show them again from cache.
+NO_STORE = {"Cache-Control": "no-store"}
+
+
 app = FastAPI(
     title="Curio Web",
     version="0.0.1",
@@ -31,28 +183,32 @@ app = FastAPI(
 templates = Jinja2Templates(directory=str(Path(__file__).parent / "templates"))
 api = httpx.Client(base_url=API_BASE_URL, timeout=httpx.Timeout(timeout=3.0))
 
-def render(request: Request, *, selected=None, courses=None, error=None, status_code=200):
+def render(request: Request, *, user, selected=None, courses=None, error=None, status_code=200):
     return templates.TemplateResponse(
         request = request,
         name = "index.html",
         context={
+            "user": user,
             "selected": selected,
             "courses": courses,
             "error": error,
             "categories": CATEGORIES,
         },
         status_code=status_code,
+        headers=NO_STORE,
     )
 
-def render_course(request, *, course=None, error=None, status_code=200):
+def render_course(request, *, user, course=None, error=None, status_code=200):
     return templates.TemplateResponse(
         request = request,
         name = "course.html",
         context={
+            "user": user,
             "course": course,
             "error": error,
         },
         status_code=status_code,
+        headers=NO_STORE,
     )
 
 @app.get("/health")
@@ -67,12 +223,19 @@ def signed_out(request: Request):
         context={"categories": CATEGORIES},
     )
 
-@app.post("/logout", response_class=HTMLResponse)
-def loggout(request: Request):
-    params = urlencode(
-        {"client_id": CLIENT_ID, "redirect_uri": LOGOUT_URL}
-    )
+# POST: the Sign out button submits a form. Behind sign-in, like every page
+# except /signed-out and /health.
+@app.post("/logout")
+def logout():
+    # logout_uri (not redirect_uri) is where Cognito sends the browser after
+    # ending its session. It must be in the app client's logout_urls.
+    params = urlencode({"client_id": CLIENT_ID, "logout_uri": LOGOUT_URL})
+
+    # 303 makes the browser follow with a GET; the default 307 would repeat the POST.
     response = RedirectResponse(url=f"{COGNITO_DOMAIN}/logout?{params}", status_code=303)
+
+    # We can't delete the ALB's cookies, but we can replace them with expired
+    # ones (same name, path "/"). Expiring a shard that doesn't exist is harmless.
     for name in ALB_SESSION_COOKIES:
         response.delete_cookie(name, path="/")
 
@@ -80,16 +243,16 @@ def loggout(request: Request):
 
 
 @app.get("/", response_class=HTMLResponse)
-def home(request: Request):
-    return render(request)
+def home(request: Request, user: dict = Depends(current_user)):
+    return render(request, user=user)
 
 @app.get("/courses", response_class=HTMLResponse)
-def search_courses(request: Request, category: str | None = None):
+def search_courses(request: Request, category: str | None = None, user: dict = Depends(current_user)):
     if not category:
-        return render(request)
+        return render(request, user=user)
 
     if category not in CATEGORIES:
-        return render(request, error = "Unknown category", status_code = 400)
+        return render(request, user=user, error = "Unknown category", status_code = 400)
 
     try:
         res = api.get("/courses", params={"category": category})
@@ -99,27 +262,29 @@ def search_courses(request: Request, category: str | None = None):
         log.exception("API call failed: GET /courses category=%s",category)
         return render(
             request,
+            user = user,
             selected = category,
             error = "API call failed",
             status_code = 503,
         )
     return render(
         request,
+        user = user,
         selected = category,
         courses = courses,
     )
 
 @app.get("/courses/{course_id}", response_class=HTMLResponse)
-def course_page(request: Request, course_id: str):
+def course_page(request: Request, course_id: str, user: dict = Depends(current_user)):
     try:
         res = api.get(f"/courses/{course_id}")
 
         if res.status_code == 404:
-            return render_course(request, error="Course not found", status_code=404)
+            return render_course(request, user=user, error="Course not found", status_code=404)
         res.raise_for_status()
         course = res.json()
     except httpx.HTTPError:
         log.exception("API call failed: GET /courses/%s", course_id)
-        return render_course(request, error="Course unavailable right now.", status_code=503)
-    return render_course(request, course=course)
+        return render_course(request, user=user, error="Course unavailable right now.", status_code=503)
+    return render_course(request, user=user, course=course)
 
