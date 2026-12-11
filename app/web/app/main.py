@@ -144,6 +144,7 @@ def verify_alb_identity(token: str | None) -> dict:
 
     return {
         "sub": sub,
+        "username": claims.get("username"),
         "email": claims.get("email"),
         "name": claims.get("given_name"),
         "roles": sorted(groups),
@@ -222,9 +223,11 @@ def signed_out(request: Request):
         name="signed_out.html",
         context={"categories": CATEGORIES},
     )
+@app.get("/sign-in", response_class=HTMLResponse)
+def sign_in():
+    response = RedirectResponse(url="/courses", status_code=303)
+    return response
 
-# POST: the Sign out button submits a form. Behind sign-in, like every page
-# except /signed-out and /health.
 @app.post("/logout")
 def logout():
     # logout_uri (not redirect_uri) is where Cognito sends the browser after
@@ -243,8 +246,11 @@ def logout():
 
 
 @app.get("/", response_class=HTMLResponse)
-def home(request: Request, user: dict = Depends(current_user)):
-    return render(request, user=user)
+def index(request: Request):
+    return templates.TemplateResponse(
+        request=request,
+        name="landing.html",
+    )
 
 @app.get("/courses", response_class=HTMLResponse)
 def search_courses(request: Request, category: str | None = None, user: dict = Depends(current_user)):

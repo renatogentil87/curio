@@ -2,86 +2,57 @@
 {#
   signed_out.html - the page Cognito sends the browser to after sign-out.
 
-  This page is PUBLIC: the ALB forwards /signed-out without authentication.
-  So it shows fixed text only. It reads no identity, calls no API and shows
-  no catalog data. Every link on it points at a protected page, which starts
-  the normal sign-in flow at the ALB.
+  This page is PUBLIC: the ALB forwards it without authentication. So it shows
+  fixed text only: no identity, no API calls, no user data. It needs no context.
 
-  Context from the web route:
-    categories  list of subject names (a fixed list in main.py, not API data)
+  Links:
+    /sign-in  starts the Cognito sign-in again
+    /         the public landing page
 #}
 
-{% block title %}Signed out - Curio{% endblock %}
+{% block title %}See you soon - Curio{% endblock %}
 
-{# No "Browse courses" link: there is no signed-in user on this page. #}
+{# No "Browse courses" link: the user just signed out. #}
 {% block nav %}{% endblock %}
 
 {% block topnav_right %}
-  <a class="btn btn-primary btn-nav" href="/">Sign in</a>
+  <a class="btn btn-primary btn-nav" href="/sign-in">Sign in</a>
 {% endblock %}
 
 {% block extra_css %}
   .btn-nav { min-height: 28px; padding: 2px 16px; }
+  .btn-lg { min-height: 42px; padding: 8px 28px; font-size: 16px; }
 
-  .hero { background: var(--surface); border-radius: var(--radius); box-shadow: var(--shadow); padding: 40px 32px; margin-bottom: 20px; display: grid; grid-template-columns: 1fr auto; gap: 32px; align-items: center; }
-  .hero h1 { font-size: 32px; }
-  .hero p { margin: 0 0 20px; max-width: 42rem; font-size: 16px; }
-  .hero-mark { width: 120px; height: 120px; border-radius: 28px; background: linear-gradient(135deg, #ff9900, #ec7211); display: grid; place-items: center; color: #0f1b2a; font-size: 64px; font-weight: 800; }
+  .farewell { max-width: 640px; margin: 40px auto 0; text-align: center; }
+  .farewell-card { background: var(--surface); border-radius: var(--radius); box-shadow: var(--shadow); padding: 48px 40px 40px; }
+  .farewell-icon { width: 96px; height: 96px; margin: 0 auto 20px; border-radius: 50%; background: linear-gradient(135deg, #fff3e0, #ffe0b2); display: grid; place-items: center; font-size: 48px; }
+  .farewell h1 { font-size: 32px; margin-bottom: 10px; }
+  .farewell .lead { font-size: 17px; margin: 0 auto 28px; max-width: 30rem; }
+  .farewell-actions { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; margin-bottom: 28px; }
 
-  .section-title { margin: 28px 0 12px; }
-  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 20px; }
-  .card { background: var(--surface); border-radius: var(--radius); box-shadow: var(--shadow); overflow: hidden; display: flex; flex-direction: column; }
-  .card-body { padding: 16px; }
-  .card-body p { margin: 0; color: var(--text-muted); }
+  .signed-out-note { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; color: var(--success-text); background: var(--success-bg); border: 1px solid #c6ecca; border-radius: 16px; padding: 4px 12px; margin-bottom: 20px; }
 
-  .steps { counter-reset: step; list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 20px; }
-  .steps li { background: var(--surface); border-radius: var(--radius); box-shadow: var(--shadow); padding: 16px 16px 16px 60px; position: relative; }
-  .steps li::before { counter-increment: step; content: counter(step); position: absolute; left: 16px; top: 16px; width: 30px; height: 30px; border-radius: 50%; background: var(--info-bg); color: var(--info-text); border: 1px solid #b8dcf7; display: grid; place-items: center; font-weight: 800; }
-  .steps p { margin: 0; color: var(--text-muted); }
+  .tip { border-top: 1px solid var(--border); padding-top: 20px; font-size: 13px; }
 
-  @media (max-width: 720px) { .hero { grid-template-columns: 1fr; padding: 24px 20px; } .hero-mark { display: none; } }
+  @media (max-width: 600px) { .farewell-card { padding: 32px 22px; } .farewell h1 { font-size: 26px; } }
 {% endblock %}
 
 {% block content %}
-  <div class="alert alert-info" role="status">
-    <span class="alert-icon" aria-hidden="true">i</span>
-    <div><strong>You are signed out.</strong> Sign in again to continue your learning.</div>
-  </div>
+  <section class="farewell" aria-labelledby="page-title">
+    <div class="farewell-card">
+      <span class="signed-out-note" role="status"><span aria-hidden="true">&#10003;</span> You have signed out</span>
 
-  <section class="hero" aria-labelledby="page-title">
-    <div>
-      <h1 id="page-title">Learning that fits your work</h1>
-      <p class="muted">Curio is a learning platform for teams. Managers assign courses with due dates, learners work through them at their own pace, and instructors build the courses and grade the assignments.</p>
-      <a class="btn btn-primary" href="/">Sign in to Curio</a>
+      <div class="farewell-icon" aria-hidden="true">&#9749;</div>
+
+      <h1 id="page-title">Enjoy your break</h1>
+      <p class="lead muted">Your progress is saved. We can't wait to see you learning again.</p>
+
+      <div class="farewell-actions">
+        <a class="btn btn-primary btn-lg" href="/sign-in">Sign in again</a>
+        <a class="btn btn-lg" href="/">Back to home</a>
+      </div>
+
+      <p class="tip muted">Using a shared computer? Close the browser window to finish your session.</p>
     </div>
-    <div class="hero-mark" aria-hidden="true">C</div>
   </section>
-
-  <h2 class="section-title">Subjects</h2>
-  <div class="grid">
-    {% for c in categories %}
-      <article class="card">
-        <div class="thumb thumb-{{ c | lower }}" aria-hidden="true">{{ c[:3] | upper }}</div>
-        <div class="card-body">
-          <h3>{{ c }}</h3>
-        </div>
-      </article>
-    {% endfor %}
-  </div>
-
-  <h2 class="section-title">How it works</h2>
-  <ol class="steps">
-    <li>
-      <h3>Get assigned</h3>
-      <p>Your manager assigns the courses you need, each with a due date.</p>
-    </li>
-    <li>
-      <h3>Learn</h3>
-      <p>Work through the lessons and track your progress in each course.</p>
-    </li>
-    <li>
-      <h3>Complete</h3>
-      <p>Finish the course and submit assignments for your instructor to grade.</p>
-    </li>
-  </ol>
 {% endblock %}

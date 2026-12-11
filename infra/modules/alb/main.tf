@@ -156,20 +156,19 @@ resource "aws_lb_listener" "https" {
   certificate_arn   = var.certificate_arn
 
   default_action {
-    type             = "forward"
-    target_group_arn = aws_lb_target_group.web.arn
-    order            = 2
-  }
-  default_action {
     type  = "authenticate-cognito"
     order = 1
-
     authenticate_cognito {
       user_pool_arn       = var.cognito_user_pool
       user_pool_client_id = var.pool_client_id
       user_pool_domain    = var.pool_domain
       session_timeout     = 28800
     }
+  }
+  default_action {
+    type             = "forward"
+    order            = 2
+    target_group_arn = aws_lb_target_group.web.arn
   }
 }
 
@@ -182,7 +181,8 @@ resource "aws_lb_listener_rule" "logout" {
   }
   condition {
     path_pattern {
-      values = ["/signed-out"]
+      values = ["/signed-out", "/"]
     }
   }
 }
+
