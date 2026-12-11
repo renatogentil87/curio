@@ -105,6 +105,7 @@ resource "aws_ecs_task_definition" "web" {
           name = "COGNITO_DOMAIN", value = var.cognito_domain
           name = "CLIENT_ID", value = var.client_id
           name = "LOGOUT_URL", value = var.logout_url
+          name = "EXPECTED_ALB_ARN", value = var.alb_arn
         }
       ]
       portMappings = [

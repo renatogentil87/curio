@@ -8,6 +8,11 @@ terraform {
   }
 }
 
+moved {
+  from = aws_route_table.private_rt
+  to = aws_route_table.private_rt[0]
+}
+
 data "aws_region" "current" {}
 
 resource "aws_vpc" "this" {
@@ -26,6 +31,7 @@ resource "aws_internet_gateway" "this" {
   tags = {
     Name      = "${var.environment}-igw"
     ManagedBy = "Terraform"
+    Environment = "${var.environment}"
   }
 }
 
@@ -39,6 +45,7 @@ resource "aws_subnet" "public" {
   tags = {
     Name      = "${var.environment}-public-${var.azs[count.index]}"
     ManagedBy = "Terraform"
+    Environment = "${var.environment}"
   }
 }
 
@@ -51,6 +58,7 @@ resource "aws_subnet" "private" {
   tags = {
     Name      = "${var.environment}-private-${var.azs[count.index]}"
     ManagedBy = "Terraform"
+    Environment = "${var.environment}"
   }
 }
 
@@ -65,11 +73,23 @@ resource "aws_route_table" "public" {
   tags = {
     Name      = "${var.environment}-public-rt"
     ManagedBy = "Terraform"
+    Environment = "${var.environment}"
   }
 }
 
 resource "aws_route_table" "private_rt" {
   vpc_id = aws_vpc.this.id
+  count = length(aws_nat_gateway.this)
+  route {
+
+    cidr_block = "0.0.0.0/0"
+    nat_gateway_id = aws_nat_gateway.this[count.index].id
+  }
+  tags = {
+    ManagedBy = "Terraform"
+    Name = "${var.environment}-private-rt"
+    Application = "curio"
+  }
 }
 
 resource "aws_route_table_association" "public" {
@@ -81,7 +101,7 @@ resource "aws_route_table_association" "public" {
 resource "aws_route_table_association" "private_association" {
   count          = length(aws_subnet.private)
   subnet_id      = aws_subnet.private[count.index].id
-  route_table_id = aws_route_table.private_rt.id
+  route_table_id = aws_route_table.private_rt[count.index].id
 }
 
 resource "aws_vpc_endpoint" "dynamodb-curio" {
@@ -89,7 +109,7 @@ resource "aws_vpc_endpoint" "dynamodb-curio" {
   service_name      = "com.amazonaws.${data.aws_region.current.name}.dynamodb"
   vpc_endpoint_type = "Gateway"
 
-  route_table_ids = [aws_route_table.private_rt.id]
+  route_table_ids = aws_route_table.private_rt[*].id
 }
 
 
@@ -100,7 +120,7 @@ resource "aws_vpc_endpoint" "s3-curio" {
   service_name      = "com.amazonaws.${data.aws_region.current.name}.s3"
   vpc_endpoint_type = "Gateway"
 
-  route_table_ids = [aws_route_table.private_rt.id]
+  route_table_ids = aws_route_table.private_rt[*].id
 }
 
 resource "aws_vpc_endpoint" "ecr_api_curio" {
@@ -163,4 +183,31 @@ resource "aws_vpc_endpoint" "ssm_messages_curio" {
   subnet_ids          = aws_subnet.private[*].id
   security_group_ids  = [aws_security_group.endpoints.id]
   private_dns_enabled = true
+}
+
+## NAT Gateway Config
+resource "aws_nat_gateway" "this" {
+  count          = length(aws_subnet.public)
+  allocation_id = aws_eip.eip[count.index].id
+  subnet_id = aws_subnet.public[count.index].id
+  connectivity_type = "public"
+
+  tags = {
+    "ManagedBy" = "Terraform",
+    "Environment" = "${var.environment}"
+    "Application" = "curio"
+    "Name" = "${var.environment}-nat-eip=${var.azs[count.index]}"
+  }
+  depends_on = [aws_internet_gateway.this]
+}
+
+resource "aws_eip" "eip" {
+  count = length(aws_subnet.public)
+  domain = "vpc"
+   tags = {
+    "ManagedBy" = "Terraform",
+    "Environment" = "${var.environment}"
+    "Application" = "curio"
+    "Name" = "${var.environment}-nat-eip=${var.azs[count.index]}"
+  }
 }

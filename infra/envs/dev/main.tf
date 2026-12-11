@@ -13,7 +13,7 @@ locals {
 
 module "network" {
   source               = "../../modules/network"
-  providers            = { aws = aws.dev }
+  providers = { aws = aws.dev }
   environment          = "dev"
   vpc_cidr             = var.vpc_cidr
   azs                  = local.azs
@@ -107,7 +107,7 @@ module "alb_web" {
 
 module "ecs_web" {
   source      = "../../modules/ecs-web"
-  providers   = { aws = aws.dev }
+  providers = { aws = aws.dev }
   environment = "dev"
   vpc_cidr    = module.network.vpc_cidr
   vpc_id      = module.network.vpc_id
@@ -124,10 +124,11 @@ module "ecs_web" {
   cpu                   = 256
   memory                = 512
   log_retention_days    = 7
-  depends_on            = [module.alb_web]
+  depends_on = [module.alb_web]
   client_id             = module.cognito.client_id
   cognito_domain        = "https://${module.cognito.cognito_domain}.auth.ca-central-1.amazoncognito.com"
   logout_url            = "https://dev.curio.rrdog.people.aws.dev/signed-out"
+  alb_arn               = module.alb_web.alb_arn
 }
 
 module "cognito" {

@@ -23,6 +23,7 @@ override.tf.json
 *_override.tf
 *_override.tf.json
 # keep .terraform.lock.hcl committed (do NOT ignore it)
+plan.txt
 
 # Secrets / local
 *.pem

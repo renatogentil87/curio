@@ -22,4 +22,3 @@ variable "region" {
   description = "AWS region for the dev stack"
   type        = string
 }
-
