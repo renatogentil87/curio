@@ -22,3 +22,8 @@ variable "region" {
   description = "AWS region for the dev stack"
   type        = string
 }
+
+variable "environment" {
+  description = "Stage environment"
+  type        = string
+}
