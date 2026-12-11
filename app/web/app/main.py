@@ -1,17 +1,22 @@
 import logging
 import os
 from pathlib import Path
+from urllib.parse import urlencode
 
 import httpx
-from fastapi import FastAPI, Request
+from fastapi import FastAPI, Request, params
 from fastapi.responses import HTMLResponse
+from starlette.responses import RedirectResponse
 from starlette.templating import Jinja2Templates
 
 log = logging.getLogger("curio.web")
 
 API_BASE_URL= os.environ["API_BASE_URL"]
-
 CATEGORIES = ["Networking", "Security", "Programming"]
+COGNITO_DOMAIN = os.environ["COGNITO_DOMAIN"]
+CLIENT_ID = os.environ["CLIENT_ID"]
+LOGOUT_URL = os.environ["LOGOUT_URL"]
+ALB_SESSION_COOKIES = [f"AWSELBAuthSessionCookie-{i}" for i in range(4)]
 
 # No interactive docs or OpenAPI schema: the web tier serves HTML to browsers,
 # and publishing /docs and /openapi.json on the public site was an AppSec finding.
@@ -53,6 +58,26 @@ def render_course(request, *, course=None, error=None, status_code=200):
 @app.get("/health")
 def health():
     return {"status": "ok"}
+
+@app.get("/signed-out", response_class=HTMLResponse)
+def signed_out(request: Request):
+    return templates.TemplateResponse(
+        request=request,
+        name="signed_out.html",
+        context={"categories": CATEGORIES},
+    )
+
+@app.post("/logout", response_class=HTMLResponse)
+def loggout(request: Request):
+    params = urlencode(
+        {"client_id": CLIENT_ID, "redirect_uri": LOGOUT_URL}
+    )
+    response = RedirectResponse(url=f"{COGNITO_DOMAIN}/logout?{params}", status_code=303)
+    for name in ALB_SESSION_COOKIES:
+        response.delete_cookie(name, path="/")
+
+    return response
+
 
 @app.get("/", response_class=HTMLResponse)
 def home(request: Request):
