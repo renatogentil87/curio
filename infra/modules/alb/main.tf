@@ -83,7 +83,7 @@ resource "aws_vpc_security_group_ingress_rule" "https" {
 }
 
 resource "aws_vpc_security_group_ingress_rule" "http" {
-  for_each = toset(var.allowed_ingress_cidrs)
+  for_each          = toset(var.allowed_ingress_cidrs)
   security_group_id = aws_security_group.alb.id
   description       = "HTTP from allowlisted CIDR (redirects to HTTPS)"
   cidr_ipv4         = each.value
@@ -103,9 +103,9 @@ resource "aws_vpc_security_group_egress_rule" "to_targets" {
 resource "aws_vpc_security_group_egress_rule" "to_cognito" {
   ip_protocol       = "tcp"
   security_group_id = aws_security_group.alb.id
-  cidr_ipv4 = "0.0.0.0/0"
-  from_port = 443
-  to_port = 443
+  cidr_ipv4         = "0.0.0.0/0"
+  from_port         = 443
+  to_port           = 443
 }
 
 resource "aws_lb" "this" {
@@ -158,17 +158,31 @@ resource "aws_lb_listener" "https" {
   default_action {
     type             = "forward"
     target_group_arn = aws_lb_target_group.web.arn
-    order = 2
+    order            = 2
   }
   default_action {
-    type = "authenticate-cognito"
+    type  = "authenticate-cognito"
     order = 1
 
     authenticate_cognito {
       user_pool_arn       = var.cognito_user_pool
       user_pool_client_id = var.pool_client_id
       user_pool_domain    = var.pool_domain
+      session_timeout     = 28800
+    }
+  }
+}
 
+resource "aws_lb_listener_rule" "logout" {
+  listener_arn = aws_lb_listener.https.arn
+  priority     = 10
+  action {
+    type             = "forward"
+    target_group_arn = aws_lb_target_group.web.arn
+  }
+  condition {
+    path_pattern {
+      values = ["/signed-out"]
     }
   }
 }

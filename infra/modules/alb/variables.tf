@@ -41,22 +41,22 @@ variable "log_retention_days" {
 }
 
 
-variable "pool_domain"{
+variable "pool_domain" {
   description = "Cognito pool domain"
-  type = string
+  type        = string
 }
 
 variable "pool_client_id" {
   description = "pool client id"
-  type = string
+  type        = string
 }
 
 variable "cognito_user_pool" {
   description = "cognito user pool"
-  type = string
+  type        = string
 }
 
 variable "allowed_ingress_cidrs" {
   description = "CIDRs allowed to reach the ALB on 80/443. No default: an empty or open list must be a deliberate choice."
-  type = list(string)
+  type        = list(string)
 }

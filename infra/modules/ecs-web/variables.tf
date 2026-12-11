@@ -84,3 +84,16 @@ variable "log_retention_days" {
   type        = number
   default     = 7
 }
+
+variable "cognito_domain" {
+  description = "cognito domain for logout users"
+  type        = string
+}
+variable "client_id" {
+  description = "client id"
+  type        = string
+}
+variable "logout_url" {
+  description = "logout url"
+  type        = string
+}

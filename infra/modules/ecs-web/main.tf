@@ -96,10 +96,17 @@ resource "aws_ecs_task_definition" "web" {
 
   container_definitions = jsonencode([
     {
-      name        = "web"
-      image       = "${var.image_url}"
-      essential   = true
-      environment = [{ name = "API_BASE_URL", value = var.api_base_url }]
+      name      = "web"
+      image     = "${var.image_url}"
+      essential = true
+      environment = [
+        {
+          name = "API_BASE_URL", value = var.api_base_url,
+          name = "COGNITO_DOMAIN", value = var.cognito_domain
+          name = "CLIENT_ID", value = var.client_id
+          name = "LOGOUT_URL", value = var.logout_url
+        }
+      ]
       portMappings = [
         {
           containerPort = var.container_port
