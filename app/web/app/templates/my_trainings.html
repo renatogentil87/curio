@@ -1,0 +1,173 @@
+{% extends "base.html" %}
+{#
+  my_trainings.html - the signed-in home page: the learner's own trainings.
+
+  Context from the web route (the route builds all of it; the template only shows it):
+    user        the verified user dict (from current_user)
+    categories  the fixed category list, for the catalog search bar
+    tab         "assigned" | "overdue" | "completed"  (the open tab)
+    today       datetime.date, used to show "due in N days" / "N days overdue"
+    trainings   dict of three lists, one per tab:
+                  {"assigned": [...], "overdue": [...], "completed": [...]}
+                each item is a dict:
+                  course_id     "c-net-101"
+                  title         "VPC Basics"
+                  category      "Networking"
+                  due_date      datetime.date or None (assigned / overdue)
+                  completed_at  datetime.date or None (completed)
+                  certificate_url  a URL or None (completed; shown only if set)
+
+  Tabs are plain links (?tab=...), so the page works with no JavaScript and
+  each tab has its own URL. The search bar sends GET /courses?category=...,
+  the existing catalog search.
+#}
+
+{% set tab_labels = {"assigned": "Assigned", "overdue": "Overdue", "completed": "Completed"} %}
+{% set display_name = user.name or user.email or user.username or "there" %}
+{% set items = trainings[tab] or [] %}
+
+{% block title %}Your trainings - Curio{% endblock %}
+
+{% block extra_css %}
+  /* Hero with the catalog search bar */
+  .hero { background: var(--surface); border-radius: var(--radius); box-shadow: var(--shadow); padding: 28px 32px; margin-bottom: 24px; }
+  .hero h1 { margin-bottom: 18px; }
+  .searchbar { display: flex; align-items: stretch; max-width: 640px; border: 2px solid #7d8998; border-radius: 24px; background: var(--surface); overflow: hidden; }
+  .searchbar:focus-within { border-color: var(--primary); }
+  .searchbar .icon { display: grid; place-items: center; padding: 0 4px 0 16px; color: var(--text-muted); font-size: 16px; }
+  .searchbar select { flex: 1; border: 0; border-radius: 0; min-height: 42px; padding: 0 12px; font-size: 15px; background: transparent; }
+  .searchbar select:focus { outline: none; }
+  .searchbar button { border: 0; border-radius: 0; padding: 0 24px; font: inherit; font-weight: 700; cursor: pointer; background: var(--primary); color: #fff; }
+  .searchbar button:hover { background: var(--primary-hover); }
+  .search-hint { margin: 8px 0 0 4px; font-size: 12px; }
+
+  /* Tabs */
+  .section-title { margin: 0 0 12px; }
+  .tabs { display: flex; gap: 28px; border-bottom: 1px solid var(--border-strong); margin-bottom: 20px; }
+  .tab { display: inline-flex; align-items: center; gap: 8px; padding: 10px 2px; color: var(--text); font-weight: 600; font-size: 15px; border-bottom: 3px solid transparent; margin-bottom: -1px; }
+  .tab:hover { text-decoration: none; color: var(--primary); }
+  .tab[aria-current="page"] { border-bottom-color: #ff9900; color: var(--text); }
+  .count { min-width: 22px; padding: 0 7px; border-radius: 11px; font-size: 12px; font-weight: 700; text-align: center; background: #e9ebed; color: #414d5c; }
+  .count-assigned  { background: var(--info-bg); color: var(--info-text); border: 1px solid #b8dcf7; }
+  .count-overdue   { background: var(--error-bg); color: var(--error-text); border: 1px solid #f5c2c2; }
+  .count-completed { background: var(--success-bg); color: var(--success-text); border: 1px solid #c6ecca; }
+
+  /* Training cards */
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 20px; }
+  .card { background: var(--surface); border-radius: var(--radius); box-shadow: var(--shadow); overflow: hidden; display: flex; flex-direction: column; }
+  .card .thumb { font-size: 26px; }
+  .card-body { padding: 16px; display: flex; flex-direction: column; gap: 8px; flex: 1; }
+  .card-title { font-size: 16px; font-weight: 700; margin: 0; }
+  .card-title a { color: var(--text); }
+  .card-meta { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-size: 13px; }
+  .card-foot { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 12px 16px; border-top: 1px solid var(--border); }
+  .badge-red { background: var(--error-bg); color: var(--error-text); border: 1px solid #f5c2c2; }
+  .overdue-card { box-shadow: var(--shadow), inset 4px 0 0 var(--error-text); }
+
+  .empty { text-align: center; padding: 48px 24px; }
+  .empty .icon { font-size: 36px; }
+
+  @media (max-width: 720px) { .hero { padding: 20px; } .tabs { gap: 16px; } }
+{% endblock %}
+
+{% block content %}
+  <section class="hero" aria-labelledby="page-title">
+    <p class="muted" style="margin: 0 0 4px;">Welcome back, {{ display_name }}</p>
+    <h1 id="page-title">Your trainings</h1>
+
+    {# Catalog search: same request as the catalog page, GET /courses?category=... #}
+    <form class="searchbar" method="get" action="/courses" role="search">
+      <span class="icon" aria-hidden="true">&#128269;</span>
+      <label for="category" class="visually-hidden" style="position:absolute;left:-9999px;">Search trainings by category</label>
+      <select id="category" name="category" required>
+        <option value="" disabled selected>Search your training by category</option>
+        {% for c in categories %}
+          <option value="{{ c }}">{{ c }}</option>
+        {% endfor %}
+      </select>
+      <button type="submit">Search</button>
+    </form>
+    <p class="search-hint muted">Searches the whole catalog. Find a training and request access from its page.</p>
+  </section>
+
+  <h2 class="section-title">Your trainings</h2>
+  <nav class="tabs" aria-label="Training status">
+    {% for key in ["assigned", "overdue", "completed"] %}
+      <a class="tab" href="?tab={{ key }}" {% if key == tab %}aria-current="page"{% endif %}>
+        {{ tab_labels[key] }}
+        <span class="count count-{{ key }}">{{ (trainings[key] or []) | length }}</span>
+      </a>
+    {% endfor %}
+  </nav>
+
+  {% if items | length == 0 %}
+    <div class="container empty">
+      {% if tab == "assigned" %}
+        <div class="icon" aria-hidden="true">&#127881;</div>
+        <h2>Nothing assigned right now</h2>
+        <p class="muted">When your manager assigns a training, it shows up here. You can also find one in the catalog and request access.</p>
+      {% elif tab == "overdue" %}
+        <div class="icon" aria-hidden="true">&#9989;</div>
+        <h2>You're all caught up</h2>
+        <p class="muted">No trainings are past their due date.</p>
+      {% else %}
+        <div class="icon" aria-hidden="true">&#127891;</div>
+        <h2>No completed trainings yet</h2>
+        <p class="muted">Finish a training to earn its certificate. It will be listed here.</p>
+      {% endif %}
+    </div>
+
+  {% else %}
+    <div class="grid">
+      {% for t in items %}
+        {% set url = "/courses/" ~ (t.course_id | urlencode) %}
+        <article class="card {% if tab == 'overdue' %}overdue-card{% endif %}">
+          <a class="thumb thumb-{{ (t.category or '') | lower }}" href="{{ url }}" aria-hidden="true" tabindex="-1">
+            {{ (t.category or 'C')[:3] | upper }}
+          </a>
+          <div class="card-body">
+            <h3 class="card-title"><a href="{{ url }}">{{ t.title }}</a></h3>
+            <div class="card-meta">
+              {% if t.category %}<span class="badge badge-grey">{{ t.category }}</span>{% endif %}
+
+              {% if tab == "assigned" %}
+                {% if t.due_date %}
+                  {% set days = (t.due_date - today).days %}
+                  <span class="muted">Due {{ t.due_date.strftime("%b %d, %Y") }}</span>
+                  <span class="badge badge-blue">{% if days == 0 %}Due today{% elif days == 1 %}1 day left{% else %}{{ days }} days left{% endif %}</span>
+                {% else %}
+                  <span class="muted">No due date</span>
+                {% endif %}
+
+              {% elif tab == "overdue" %}
+                {% set late = (today - t.due_date).days if t.due_date else 0 %}
+                <span class="muted">Was due {{ t.due_date.strftime("%b %d, %Y") if t.due_date else "" }}</span>
+                <span class="badge badge-red">{{ late }} day{{ "" if late == 1 else "s" }} overdue</span>
+
+              {% else %}
+                <span class="badge badge-green">&#10003; Completed</span>
+                {% if t.completed_at %}<span class="muted">{{ t.completed_at.strftime("%b %d, %Y") }}</span>{% endif %}
+              {% endif %}
+            </div>
+          </div>
+          <div class="card-foot">
+            {% if tab == "completed" %}
+              {% if t.certificate_url %}
+                <a class="btn" href="{{ t.certificate_url }}">View certificate</a>
+              {% else %}
+                <span class="muted">Certificate on its way</span>
+              {% endif %}
+              <a href="{{ url }}">Review</a>
+            {% elif tab == "overdue" %}
+              <span class="muted">Finish it as soon as you can</span>
+              <a class="btn btn-primary" href="{{ url }}">Continue</a>
+            {% else %}
+              <span class="muted">Assigned to you</span>
+              <a class="btn btn-primary" href="{{ url }}">Start</a>
+            {% endif %}
+          </div>
+        </article>
+      {% endfor %}
+    </div>
+  {% endif %}
+{% endblock %}

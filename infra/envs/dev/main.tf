@@ -37,19 +37,23 @@ module "dynamodb" {
 }
 
 module "ecr" {
-  providers           = { aws = aws.dev }
+  providers = { aws = aws.dev }
   source              = "../../modules/ecs"
   environment         = "dev"
-  api_image_url       = "758373995758.dkr.ecr.ca-central-1.amazonaws.com/dev-curio-api:4734c7d"
+  api_image_url       = "758373995758.dkr.ecr.ca-central-1.amazonaws.com/dev-curio-api:bcc49eb"
   region              = "ca-central-1"
   vpc_id              = module.network.vpc_id
   private_subnets_ids = module.network.private_subnet_ids
   vpc_cidr            = module.network.vpc_cidr
-  depends_on          = [time_sleep.wait_for_ecs_slr]
+  depends_on = [time_sleep.wait_for_ecs_slr]
   catalog_table_arn   = module.dynamodb.catalog_table_arn
   catalog_table_name  = module.dynamodb.catalog_table_name
   content_bucket_arn  = module.s3-videos.bucket_arn
   content_bucket_name = module.s3-videos.bucket_name
+  alb_web_arn       = module.alb_web.alb_arn
+  cognito_client_id = module.cognito.client_id
+  aws_region          = "ca-central-1"
+
 }
 
 resource "aws_iam_service_linked_role" "ecs" {
@@ -115,7 +119,7 @@ module "ecs_web" {
   alb_security_group_id = module.alb_web.alb_security_group_id
   api_base_url          = "http://${module.ecr.api_alb_dns_name}"
   ecs_cluster_arn       = module.ecr.ecs_cluster_arn
-  image_url             = "758373995758.dkr.ecr.ca-central-1.amazonaws.com/dev-curio-web:1610831"
+  image_url             = "758373995758.dkr.ecr.ca-central-1.amazonaws.com/dev-curio-web:bcc49eb"
   private_subnet_ids    = module.network.private_subnet_ids
   region                = "ca-central-1"
   target_group_arn      = module.alb_web.target_group_arn

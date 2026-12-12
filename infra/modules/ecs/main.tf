@@ -164,8 +164,10 @@ resource "aws_ecs_task_definition" "api" {
       essential = true
       environment = [
         { name = "CATALOG_TABLE", value = var.catalog_table_name },
-        { name = "CONTENT_BUCKET", value = var.content_bucket_name }
-      ]
+        { name = "CONTENT_BUCKET", value = var.content_bucket_name },
+        {name = "EXPECTED_ALB_ARN", value = var.alb_web_arn },
+        {name = "CLIENT_ID", value = var.cognito_client_id },
+        {name = "AWS_REGION", value = var.aws_region}]
       portMappings = [
         {
           containerPort = 8000
