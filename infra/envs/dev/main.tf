@@ -40,7 +40,7 @@ module "ecr" {
   providers = { aws = aws.dev }
   source              = "../../modules/ecs"
   environment         = "dev"
-  api_image_url       = "758373995758.dkr.ecr.ca-central-1.amazonaws.com/dev-curio-api:4734c7d"
+  api_image_url       = "758373995758.dkr.ecr.ca-central-1.amazonaws.com/dev-curio-api:bcc49eb"
   region              = "ca-central-1"
   vpc_id              = module.network.vpc_id
   private_subnets_ids = module.network.private_subnet_ids
@@ -119,7 +119,7 @@ module "ecs_web" {
   alb_security_group_id = module.alb_web.alb_security_group_id
   api_base_url          = "http://${module.ecr.api_alb_dns_name}"
   ecs_cluster_arn       = module.ecr.ecs_cluster_arn
-  image_url             = "758373995758.dkr.ecr.ca-central-1.amazonaws.com/dev-curio-web:1610831"
+  image_url             = "758373995758.dkr.ecr.ca-central-1.amazonaws.com/dev-curio-web:bcc49eb"
   private_subnet_ids    = module.network.private_subnet_ids
   region                = "ca-central-1"
   target_group_arn      = module.alb_web.target_group_arn
