@@ -12,7 +12,9 @@
 import os
 import boto3
 from boto3.dynamodb.conditions import Key
-from fastapi import FastAPI, HTTPException
+from fastapi import Depends, FastAPI, HTTPException
+
+from app.identity import current_user
 
 
 # `app` is the application object. uvicorn (the web server) looks for it by the
@@ -47,8 +49,21 @@ CATALOG_TABLE = os.environ["CATALOG_TABLE"]
 _dynamodb = boto3.resource("dynamodb")
 _catalog = _dynamodb.Table(CATALOG_TABLE)
 
+
+# ---------------------------------------------------------------------------
+# Who am I
+# ---------------------------------------------------------------------------
+# Every route below needs `user: dict = Depends(current_user)`: without a
+# verified identity the request gets 401 before the route runs. /health is the
+# only route without it, so the target group health checks keep working.
+@app.get("/me")
+def me(user: dict = Depends(current_user)):
+    # Only the stable user ID and the roles. Nothing else about the person.
+    return {"sub": user["sub"], "roles": user["roles"]}
+
+
 @app.get("/courses/{course_id}")
-def get_course(course_id: str):
+def get_course(course_id: str, user: dict = Depends(current_user)):
     result = _catalog.query(
         KeyConditionExpression=Key("course_id").eq(course_id)
     )
@@ -60,7 +75,7 @@ def get_course(course_id: str):
 
 
 @app.get("/courses")
-def list_courses(category: str):
+def list_courses(category: str, user: dict = Depends(current_user)):
     # Query the GSI named "category" (PK category, SK course_id).
     result = _catalog.query(
         IndexName="category",

@@ -41,3 +41,18 @@ variable "content_bucket_name" {
 variable "content_bucket_arn" {
   type = string
 }
+
+variable "aws_region" {
+  description = "AWS Region"
+  type = string
+}
+
+variable "alb_web_arn" {
+  description = "alb web arn"
+  type = string
+}
+
+variable "cognito_client_id" {
+  description = "cognito client id"
+  type = string
+}

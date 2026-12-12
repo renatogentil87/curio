@@ -173,6 +173,15 @@ def current_user(request: Request) -> dict:
 NO_STORE = {"Cache-Control": "no-store"}
 
 
+def api_headers(request: Request) -> dict:
+    """Headers for calls to the API: forward the ALB-signed identity.
+
+    The API verifies this header itself, so it knows who the call is for. We
+    forward the signed token, never a plain user ID that could be made up.
+    """
+    return {"x-amzn-oidc-data": request.headers.get("x-amzn-oidc-data", "")}
+
+
 app = FastAPI(
     title="Curio Web",
     version="0.0.1",
@@ -261,7 +270,7 @@ def search_courses(request: Request, category: str | None = None, user: dict = D
         return render(request, user=user, error = "Unknown category", status_code = 400)
 
     try:
-        res = api.get("/courses", params={"category": category})
+        res = api.get("/courses", params={"category": category}, headers=api_headers(request))
         res.raise_for_status()
         courses = res.json()
     except httpx.HTTPError:
@@ -283,7 +292,7 @@ def search_courses(request: Request, category: str | None = None, user: dict = D
 @app.get("/courses/{course_id}", response_class=HTMLResponse)
 def course_page(request: Request, course_id: str, user: dict = Depends(current_user)):
     try:
-        res = api.get(f"/courses/{course_id}")
+        res = api.get(f"/courses/{course_id}", headers=api_headers(request))
 
         if res.status_code == 404:
             return render_course(request, user=user, error="Course not found", status_code=404)

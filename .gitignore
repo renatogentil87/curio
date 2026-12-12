@@ -51,3 +51,6 @@ Thumbs.db
 *.mov
 # Private working context (never publish)
 PROJECT-CONTEXT.md
+DEPLOY-NOTES.md
+# Saved plans: "terraform plan -out=tfplan" has no extension, so *.tfplan misses it.
+tfplan
