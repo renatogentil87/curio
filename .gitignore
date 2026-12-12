@@ -52,5 +52,7 @@ Thumbs.db
 # Private working context (never publish)
 PROJECT-CONTEXT.md
 DEPLOY-NOTES.md
+# Local troubleshooting scripts (may contain live session cookies)
+traffic-generator*
 # Saved plans: "terraform plan -out=tfplan" has no extension, so *.tfplan misses it.
 tfplan

@@ -173,13 +173,35 @@ def current_user(request: Request) -> dict:
 NO_STORE = {"Cache-Control": "no-store"}
 
 
+# The header the web tier uses to pass the caller's identity to the API.
+# It carries the same ALB-signed token as x-amzn-oidc-data, and the API verifies
+# it the same way. We use our own name because the token crosses a second load
+# balancer (the internal API ALB), and the x-amzn-oidc-* names belong to ALB
+# authentication: on 2026-12-12 the API received no x-amzn-oidc-data at all.
+API_IDENTITY_HEADER = "x-curio-identity"
+
+
 def api_headers(request: Request) -> dict:
     """Headers for calls to the API: forward the ALB-signed identity.
 
-    The API verifies this header itself, so it knows who the call is for. We
+    The API verifies the token itself, so it knows who the call is for. We
     forward the signed token, never a plain user ID that could be made up.
     """
-    return {"x-amzn-oidc-data": request.headers.get("x-amzn-oidc-data", "")}
+    return {API_IDENTITY_HEADER: request.headers.get("x-amzn-oidc-data", "")}
+
+
+def api_failure(e: httpx.HTTPError, what: str) -> tuple[int, str]:
+    """Turn a failed API call into a status code and a message for the page.
+
+    401/403 from the API means it couldn't verify who is calling. That is not
+    an outage, so don't report it as 503: tell the user to sign in again.
+    Anything else (timeouts, connection errors, API 5xx) is a real failure: 503.
+    """
+    if isinstance(e, httpx.HTTPStatusError) and e.response.status_code in (401, 403):
+        log.warning("API refused the identity (%s): %s", e.response.status_code, what)
+        return 401, "We couldn't confirm who you are. Please sign in again."
+    log.exception("API call failed: %s", what)
+    return 503, "API call failed"
 
 
 app = FastAPI(
@@ -259,6 +281,7 @@ def index(request: Request):
     return templates.TemplateResponse(
         request=request,
         name="landing.html",
+        context={"categories": CATEGORIES},
     )
 
 @app.get("/courses", response_class=HTMLResponse)
@@ -273,14 +296,14 @@ def search_courses(request: Request, category: str | None = None, user: dict = D
         res = api.get("/courses", params={"category": category}, headers=api_headers(request))
         res.raise_for_status()
         courses = res.json()
-    except httpx.HTTPError:
-        log.exception("API call failed: GET /courses category=%s",category)
+    except httpx.HTTPError as e:
+        status, message = api_failure(e, f"GET /courses category={category}")
         return render(
             request,
             user = user,
             selected = category,
-            error = "API call failed",
-            status_code = 503,
+            error = message,
+            status_code = status,
         )
     return render(
         request,
@@ -298,8 +321,10 @@ def course_page(request: Request, course_id: str, user: dict = Depends(current_u
             return render_course(request, user=user, error="Course not found", status_code=404)
         res.raise_for_status()
         course = res.json()
-    except httpx.HTTPError:
-        log.exception("API call failed: GET /courses/%s", course_id)
-        return render_course(request, user=user, error="Course unavailable right now.", status_code=503)
+    except httpx.HTTPError as e:
+        status, message = api_failure(e, f"GET /courses/{course_id}")
+        if status == 503:
+            message = "Course unavailable right now."
+        return render_course(request, user=user, error=message, status_code=status)
     return render_course(request, user=user, course=course)
 

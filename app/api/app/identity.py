@@ -1,12 +1,21 @@
 # Curio API - who is calling.
 #
 # The browser never talks to the API. The web tier calls it through the internal
-# ALB and forwards the x-amzn-oidc-data header that the PUBLIC ALB added after
-# sign-in. The API verifies that header itself, with the same checks as the web
-# tier, so nothing else in the VPC can call the API as a user it isn't.
+# ALB and passes the ALB-signed token that the PUBLIC ALB added after sign-in
+# (x-amzn-oidc-data), under our own header name, x-curio-identity. The API
+# verifies that token itself, with the same checks as the web tier, so nothing
+# else in the VPC can call the API as a user it isn't.
+#
+# Why not x-amzn-oidc-data on this hop: on 2026-12-12 the API received no
+# x-amzn-oidc-data at all through the internal ALB, so every call got 401. The
+# x-amzn-oidc-* names belong to ALB authentication; our own name doesn't depend
+# on how a load balancer treats them. The token and its checks are unchanged.
 #
 # This is a copy of the web tier's verification code (app/web/app/main.py).
 # If you change one, change the other.
+
+# Header the web tier puts the signed token in. Must match API_IDENTITY_HEADER in web.
+IDENTITY_HEADER = "x-curio-identity"
 
 import logging
 import os
@@ -64,7 +73,7 @@ def get_alb_public_key(kid: str) -> str:
 def verify_alb_identity(token: str | None) -> dict:
     """Verify x-amzn-oidc-data and return the caller, or raise IdentityError."""
     if not token:
-        raise IdentityError("missing x-amzn-oidc-data header")
+        raise IdentityError(f"missing {IDENTITY_HEADER} header")
 
     # Read the header unverified, only to decide whether to go on and which key to use.
     try:
@@ -116,7 +125,7 @@ def current_user(request: Request) -> dict:
         def route(user: dict = Depends(current_user)): ...
     """
     try:
-        return verify_alb_identity(request.headers.get("x-amzn-oidc-data"))
+        return verify_alb_identity(request.headers.get(IDENTITY_HEADER))
     except IdentityError as e:
         # The reason only. Never the token or the claims.
         log.warning("identity check failed: %s path=%s", e, request.url.path)
