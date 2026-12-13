@@ -143,6 +143,10 @@ resource "aws_iam_role_policy" "codepipeline" {
 resource "aws_codebuild_project" "tf" {
   name         = "curio-terraform"
   service_role = aws_iam_role.codebuild.arn
+  tags = {
+    "ManagedBy" : "Terraform"
+    "Application" : "curio"
+  }
 
   artifacts { type = "CODEPIPELINE" }
 
