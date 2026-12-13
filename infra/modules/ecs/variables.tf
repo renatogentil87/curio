@@ -44,15 +44,21 @@ variable "content_bucket_arn" {
 
 variable "aws_region" {
   description = "AWS Region"
-  type = string
+  type        = string
 }
 
 variable "alb_web_arn" {
   description = "alb web arn"
-  type = string
+  type        = string
 }
 
 variable "cognito_client_id" {
   description = "cognito client id"
-  type = string
+  type        = string
+}
+
+variable "push_role_arn" {
+  description = "ARN of a role in another account (the app pipeline's build role) allowed to push to the API repository. null = no cross-account access."
+  type        = string
+  default     = null
 }

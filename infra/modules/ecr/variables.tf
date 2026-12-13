@@ -13,3 +13,9 @@ variable "keep_images" {
   type        = number
   default     = 5
 }
+
+variable "push_role_arn" {
+  description = "ARN of a role in another account (the app pipeline's build role) allowed to push to this repository. null = no cross-account access."
+  type        = string
+  default     = null
+}

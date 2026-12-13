@@ -36,6 +36,41 @@ resource "aws_ecr_lifecycle_policy" "api" {
   })
 }
 
+# Cross-account push for the app pipeline's build role. Same design as in
+# modules/ecr (account principal narrowed by aws:PrincipalArn); see the comment there.
+data "aws_iam_policy_document" "api_push" {
+  count = var.push_role_arn == null ? 0 : 1
+
+  statement {
+    sid = "AppPipelinePush"
+    principals {
+      type        = "AWS"
+      identifiers = ["arn:aws:iam::${split(":", var.push_role_arn)[4]}:root"]
+    }
+    actions = [
+      "ecr:BatchCheckLayerAvailability",
+      "ecr:InitiateLayerUpload",
+      "ecr:UploadLayerPart",
+      "ecr:CompleteLayerUpload",
+      "ecr:PutImage",
+      "ecr:BatchGetImage",
+      "ecr:GetDownloadUrlForLayer",
+      "ecr:DescribeImages",
+    ]
+    condition {
+      test     = "ArnEquals"
+      variable = "aws:PrincipalArn"
+      values   = [var.push_role_arn]
+    }
+  }
+}
+
+resource "aws_ecr_repository_policy" "api_push" {
+  count      = var.push_role_arn == null ? 0 : 1
+  repository = aws_ecr_repository.api-curio.name
+  policy     = data.aws_iam_policy_document.api_push[0].json
+}
+
 ## ECS CW Log Group
 
 resource "aws_cloudwatch_log_group" "ecs_api_curios" {
@@ -165,9 +200,9 @@ resource "aws_ecs_task_definition" "api" {
       environment = [
         { name = "CATALOG_TABLE", value = var.catalog_table_name },
         { name = "CONTENT_BUCKET", value = var.content_bucket_name },
-        {name = "EXPECTED_ALB_ARN", value = var.alb_web_arn },
-        {name = "CLIENT_ID", value = var.cognito_client_id },
-        {name = "AWS_REGION", value = var.aws_region}]
+        { name = "EXPECTED_ALB_ARN", value = var.alb_web_arn },
+        { name = "CLIENT_ID", value = var.cognito_client_id },
+      { name = "AWS_REGION", value = var.aws_region }]
       portMappings = [
         {
           containerPort = 8000
@@ -213,6 +248,21 @@ resource "aws_ecs_service" "api" {
   deployment_circuit_breaker {
     enable   = true
     rollback = true
+  }
+
+  # The app pipeline deploys new images by registering a new task definition
+  # revision and pointing the service at it. Without this, every infra apply
+  # would move the service back to the revision Terraform knows about.
+  #
+  # Trade-off (CodePipeline ECS action docs): the pipeline copies the revision
+  # the SERVICE IS RUNNING and only swaps the image. A Terraform change to the
+  # task definition (for example a new environment variable) registers a new
+  # revision that nothing runs, and later app deploys ignore it. To roll out
+  # such a change, point the service at the new revision once, by hand:
+  #   aws ecs update-service --cluster <c> --service <s> --task-definition <family>
+  # then the next app deploy builds on it.
+  lifecycle {
+    ignore_changes = [task_definition]
   }
   health_check_grace_period_seconds = 60
   tags = {

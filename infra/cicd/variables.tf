@@ -51,3 +51,8 @@ variable "governance_codebuild_role_name" {
   default     = "curio-governance-codebuild"
 }
 
+
+variable "app_repo" {
+  description = "owner/repo of the app team's repository, e.g. renatogentil87/curio-app."
+  type        = string
+}
