@@ -36,6 +36,41 @@ resource "aws_ecr_lifecycle_policy" "api" {
   })
 }
 
+# Cross-account push for the app pipeline's build role. Same design as in
+# modules/ecr (account principal narrowed by aws:PrincipalArn); see the comment there.
+data "aws_iam_policy_document" "api_push" {
+  count = var.push_role_arn == null ? 0 : 1
+
+  statement {
+    sid = "AppPipelinePush"
+    principals {
+      type        = "AWS"
+      identifiers = ["arn:aws:iam::${split(":", var.push_role_arn)[4]}:root"]
+    }
+    actions = [
+      "ecr:BatchCheckLayerAvailability",
+      "ecr:InitiateLayerUpload",
+      "ecr:UploadLayerPart",
+      "ecr:CompleteLayerUpload",
+      "ecr:PutImage",
+      "ecr:BatchGetImage",
+      "ecr:GetDownloadUrlForLayer",
+      "ecr:DescribeImages",
+    ]
+    condition {
+      test     = "ArnEquals"
+      variable = "aws:PrincipalArn"
+      values   = [var.push_role_arn]
+    }
+  }
+}
+
+resource "aws_ecr_repository_policy" "api_push" {
+  count      = var.push_role_arn == null ? 0 : 1
+  repository = aws_ecr_repository.api-curio.name
+  policy     = data.aws_iam_policy_document.api_push[0].json
+}
+
 ## ECS CW Log Group
 
 resource "aws_cloudwatch_log_group" "ecs_api_curios" {
@@ -165,9 +200,9 @@ resource "aws_ecs_task_definition" "api" {
       environment = [
         { name = "CATALOG_TABLE", value = var.catalog_table_name },
         { name = "CONTENT_BUCKET", value = var.content_bucket_name },
-        {name = "EXPECTED_ALB_ARN", value = var.alb_web_arn },
-        {name = "CLIENT_ID", value = var.cognito_client_id },
-        {name = "AWS_REGION", value = var.aws_region}]
+        { name = "EXPECTED_ALB_ARN", value = var.alb_web_arn },
+        { name = "CLIENT_ID", value = var.cognito_client_id },
+      { name = "AWS_REGION", value = var.aws_region }]
       portMappings = [
         {
           containerPort = 8000

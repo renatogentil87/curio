@@ -37,7 +37,7 @@ module "dynamodb" {
 }
 
 module "ecr" {
-  providers = { aws = aws.dev }
+  providers           = { aws = aws.dev }
   source              = "../../modules/ecs"
   environment         = "dev"
   api_image_url       = "758373995758.dkr.ecr.ca-central-1.amazonaws.com/dev-curio-api:800c90a"
@@ -45,14 +45,15 @@ module "ecr" {
   vpc_id              = module.network.vpc_id
   private_subnets_ids = module.network.private_subnet_ids
   vpc_cidr            = module.network.vpc_cidr
-  depends_on = [time_sleep.wait_for_ecs_slr]
+  depends_on          = [time_sleep.wait_for_ecs_slr]
   catalog_table_arn   = module.dynamodb.catalog_table_arn
   catalog_table_name  = module.dynamodb.catalog_table_name
   content_bucket_arn  = module.s3-videos.bucket_arn
   content_bucket_name = module.s3-videos.bucket_name
-  alb_web_arn       = module.alb_web.alb_arn
-  cognito_client_id = module.cognito.client_id
+  alb_web_arn         = module.alb_web.alb_arn
+  cognito_client_id   = module.cognito.client_id
   aws_region          = "ca-central-1"
+  push_role_arn       = local.app_build_role_arn
 
 }
 
@@ -73,10 +74,20 @@ module "s3-videos" {
 }
 
 module "web_app_frontend_ecr" {
-  source      = "../../modules/ecr"
-  providers   = { aws = aws.dev }
-  environment = "dev"
-  service     = "web"
+  source        = "../../modules/ecr"
+  providers     = { aws = aws.dev }
+  environment   = "dev"
+  service       = "web"
+  push_role_arn = local.app_build_role_arn
+}
+
+# The app pipeline's build role lives in the central account (infra/cicd,
+# app-pipeline.tf). The default provider here is the central account, so this
+# returns its ID. The name must match aws_iam_role.app_build_codebuild.
+data "aws_caller_identity" "central" {}
+
+locals {
+  app_build_role_arn = "arn:aws:iam::${data.aws_caller_identity.central.account_id}:role/curio-app-build-codebuild"
 }
 
 data "aws_acm_certificate" "web" {
