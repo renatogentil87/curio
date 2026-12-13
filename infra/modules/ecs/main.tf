@@ -249,6 +249,21 @@ resource "aws_ecs_service" "api" {
     enable   = true
     rollback = true
   }
+
+  # The app pipeline deploys new images by registering a new task definition
+  # revision and pointing the service at it. Without this, every infra apply
+  # would move the service back to the revision Terraform knows about.
+  #
+  # Trade-off (CodePipeline ECS action docs): the pipeline copies the revision
+  # the SERVICE IS RUNNING and only swaps the image. A Terraform change to the
+  # task definition (for example a new environment variable) registers a new
+  # revision that nothing runs, and later app deploys ignore it. To roll out
+  # such a change, point the service at the new revision once, by hand:
+  #   aws ecs update-service --cluster <c> --service <s> --task-definition <family>
+  # then the next app deploy builds on it.
+  lifecycle {
+    ignore_changes = [task_definition]
+  }
   health_check_grace_period_seconds = 60
   tags = {
     Application = "curio"
