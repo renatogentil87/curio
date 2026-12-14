@@ -28,3 +28,22 @@ output "api_alb_dns_name" {
 output "ecs_cluster_id" {
   value = aws_ecs_cluster.this.id
 }
+
+
+# For the CloudWatch dashboard (modules/observability). ALB metrics use the
+# ARN suffix as their dimension; ECS metrics use the cluster and service names.
+output "api_alb_arn_suffix" {
+  value = aws_lb.api.arn_suffix
+}
+
+output "api_target_group_arn_suffix" {
+  value = aws_lb_target_group.api.arn_suffix
+}
+
+output "ecs_cluster_name" {
+  value = aws_ecs_cluster.this.name
+}
+
+output "api_service_name" {
+  value = aws_ecs_service.api.name
+}
