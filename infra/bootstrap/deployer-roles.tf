@@ -107,6 +107,13 @@ data "aws_iam_policy_document" "deployer_perms" {
     actions   = ["logs:*"]
     resources = ["*"]
   }
+  # Dashboards only (modules/observability). Not alarms or metric data.
+  statement {
+    sid       = "CloudWatchDashboards"
+    effect    = "Allow"
+    actions   = ["cloudwatch:PutDashboard", "cloudwatch:GetDashboard", "cloudwatch:DeleteDashboards"]
+    resources = ["arn:aws:cloudwatch::*:dashboard/*"]
+  }
   statement {
     sid       = "ECSPermissions"
     effect    = "Allow"

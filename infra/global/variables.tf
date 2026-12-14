@@ -32,3 +32,8 @@ variable "domain_name" {
   type    = string
   default = "curio.tools.rrdog.people.aws.dev"
 }
+
+variable "route53_zone_id" {
+  type    = string
+  default = "Z0209026UGN9PELUYCU3"
+}

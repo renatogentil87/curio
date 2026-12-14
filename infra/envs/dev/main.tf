@@ -151,3 +151,24 @@ module "cognito" {
   source      = "../../modules/cognito"
   environment = "dev"
 }
+
+module "observability" {
+  source    = "../../modules/observability"
+  providers = { aws = aws.dev }
+
+  environment = "dev"
+  region      = "ca-central-1"
+
+  web_alb_arn_suffix          = module.alb_web.alb_arn_suffix
+  web_target_group_arn_suffix = module.alb_web.target_group_arn_suffix
+  api_alb_arn_suffix          = module.ecr.api_alb_arn_suffix
+  api_target_group_arn_suffix = module.ecr.api_target_group_arn_suffix
+
+  ecs_cluster_name       = module.ecr.ecs_cluster_name
+  web_service_name       = module.ecs_web.service_name
+  api_service_name       = module.ecr.api_service_name
+  dynamodb_table_names   = ["dev-course-catalog", "dev-user-progress"]
+  aurora_instance_ids    = ["dev-curio-0"]
+  route53_hosted_zone_id = "Z0209026UGN9PELUYCU3"
+  route53_account_id     = data.aws_caller_identity.central.account_id
+}
