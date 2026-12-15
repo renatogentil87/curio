@@ -111,7 +111,7 @@ data "aws_iam_policy_document" "deployer_perms" {
   statement {
     sid       = "CloudWatchDashboards"
     effect    = "Allow"
-    actions   = ["cloudwatch:PutDashboard", "cloudwatch:GetDashboard", "cloudwatch:DeleteDashboards"]
+    actions   = ["cloudwatch:PutDashboard", "cloudwatch:GetDashboard", "cloudwatch:DeleteDashboards", "cloudwatch:GetMetricData"]
     resources = ["arn:aws:cloudwatch::*:dashboard/*"]
   }
   statement {

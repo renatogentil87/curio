@@ -16,7 +16,7 @@ I build this one milestone at a time. Each milestone is a working slice that I s
 | M1 — Network foundation | ◐ in progress | — | NAT strategy, CIDR plan |
 | M2 — 3-tier skeleton | ◐ in progress | — | Fargate vs EC2, ARM64/Graviton |
 | M3 — Data tier | ◐ in progress | — | database_adr, dynamodb_adr |
-| M4 — Auth | ☐ not started | — | — |
+| M4 — Auth | ◐ in progress | — | — |
 | M5 — Perf + decoupling | ☐ not started | — | — |
 | M6 — Observability + security | ☐ not started | — | — |
 | M7 — Resilience / DR (stretch) | ☐ not started | — | — |
@@ -25,6 +25,7 @@ I build this one milestone at a time. Each milestone is a working slice that I s
 (Mark ☐ → ◐ in progress → ☑ done, and fill in the PR link and ADR numbers.)
 
 Status notes (set from the build so far — correct if wrong):
+- **M4** is in progress: in dev, the public ALB signs users in with Cognito (8-hour session, sign-out at `/logout`), and the web service and the API both verify the ALB-signed identity. Roles and stage/prod are still to do.
 - **M1** is in progress: the dev VPC, subnets, and route tables are up; flow logs and the stage/prod VPCs are still to do.
 - **M2** is in progress: in dev, the web tier (public ALB with HTTPS, ACM and Route 53) and the API tier (internal ALB) run on ECS Fargate (ARM64). Search by category and course pages work end to end. Public ingress is limited to an allowlist until Cognito is in place. Still to do: WAF on the public edge, and promotion to stage/prod.
 - **M3** is in progress: Aurora (7 tables, migrated) and DynamoDB (catalog, cart, progress) are deployed in dev, and the catalog is seeded with sample courses. The LMS pivot removes `orders`, `order_items` and the cart (step 15). OpenSearch and the DynamoDB-stream-to-Lambda sync are not built yet, so M3 is not done.
@@ -334,8 +335,8 @@ the pipeline works, not about app features. Each is ADR-worthy.
 | ID | Improvement | Why | Status |
 |----|-------------|-----|--------|
 | D1 | Post the Terraform plan onto the PR as a merge gate | Today the plan runs in CodeBuild *after* merge, so you review the diff but not the plan. Plan-on-PR means you see exactly what will change before merging — "plan on PR, apply on merge". | ☐ |
-| D2 | Pipeline builds and pushes the container image | Today CodeBuild only runs Terraform; the image is built and pushed by hand, and the task-def image tag is bumped manually (two commits, the SHA chicken-and-egg). A CodeBuild image stage would build, tag by commit SHA, push to ECR, and set the task-def image automatically — a plain `git push` of code would ship it. | ☐ |
-| D3 | Smoke test after each deploy, as a gate | Today nothing tests the system between stages, so Stage is only a second deploy. A `MODE=smoke` CodeBuild action after each Apply checks the live site: `/health` returns 200 and a category search returns results. Deploy-Prod (and its approval) only starts if Stage's smoke test passes. This is what turns Stage into a rehearsal for Prod. | ☐ |
+| D2 | Pipeline builds and pushes the container image | Done: the `curio-app` pipeline tests, builds and deploys both images on merge (2026-12-13). Original reason: CodeBuild only ran Terraform; the image is built and pushed by hand, and the task-def image tag is bumped manually (two commits, the SHA chicken-and-egg). A CodeBuild image stage would build, tag by commit SHA, push to ECR, and set the task-def image automatically — a plain `git push` of code would ship it. | ☑ |
+| D3 | Smoke test after each deploy, as a gate | Today nothing tests the system between stages, so Stage is only a second deploy. A `MODE=smoke` CodeBuild action after each Apply checks the live site: `/health` returns 200 and a category search returns results. Deploy-Prod (and its approval) only starts if Stage's smoke test passes. This is what turns Stage into a rehearsal for Prod. Partly done: the app pipeline runs a smoke test after Deploy-Dev, but it only reaches public pages, because catalog pages need sign-in (see incident-action-item-2). | ◐ |
 
 Notes:
 - D2 removes the manual rebuild/tag/push/bump loop and the `[allow-destroy]` dance for routine image bumps.
@@ -348,6 +349,23 @@ Notes:
   - Pair it with a rule: no manual changes in Stage or Prod. Stage proves only what the pipeline put there.
   - Expect: the action needs no AWS permissions beyond CodeBuild logs, because it only makes HTTPS calls.
   - ADR: what a smoke test checks and what it deliberately does not.
+
+## Incident action items
+
+Open action items from RCAs (`curio-app/RCAs/`). Each RCA keeps about five open items so they get done. Finished items stay in the RCA's Completed table and are not repeated here.
+
+| ID | Action | From | Owner | Type | Status |
+|----|--------|------|-------|------|--------|
+| incident-action-item-1 | Alarms on web target 5XX and API target 4XX, notifying the platform team | RCA-1020 AI-1 | Platform team | Detect | ☐ |
+| incident-action-item-2 | Safer deploys: a signed-in smoke test that loads a catalog page after each deploy, then canary or linear rollout that rolls back automatically on the incident-action-item-1 alarms | RCA-1020 AI-2 | Platform team | Prevent | ☐ |
+| incident-action-item-3 | Runbook for "web returns 503": roll back to the previous images first, saved Logs Insights queries for the API's identity failures, working read-only log access, web logs kept 30 days like the API's | RCA-1020 AI-3 | Platform team | Recover | ☐ |
+| incident-action-item-4 | Confirm why `x-amzn-oidc-data` didn't arrive across the internal load balancer (AWS Support case or an echo-target experiment), then write the ADR on passing identity to the API | RCA-1020 AI-4 | Platform team and app team | Learn | ☐ |
+| incident-action-item-5 | Ship new request checks in report-only mode first: log failures without rejecting, then enforce | RCA-1020 AI-5 | App team | Prevent | ☐ |
+
+Notes:
+- When an item is done, mark it ☑ here and move it to the Completed table in its RCA.
+- incident-action-item-1 and the alarm half of step 30 (Block G) are the same work.
+- incident-action-item-2's signed-in smoke test needs a test user and a way to sign in without a browser. Decide where its credentials live (Secrets Manager) before building it.
 
 ## Cross-cutting conventions
 - Every milestone is a PR that flows dev → stage → prod through the pipeline, with prod gated.

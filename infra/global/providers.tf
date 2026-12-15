@@ -10,6 +10,13 @@
 
 provider "aws" {
   region = var.region
+  # Spring Clean (installed in the central account) deletes untagged resources.
+  # This tag exempts everything this provider creates.
+  default_tags {
+    tags = {
+      "auto-delete" = "never"
+    }
+  }
 }
 
 provider "aws" {

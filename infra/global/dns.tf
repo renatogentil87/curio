@@ -1,6 +1,13 @@
 provider "aws" {
   alias  = "r53"
   region = "us-east-1"
+  # Spring Clean (installed in the central account) deletes untagged resources.
+  # This tag exempts everything this provider creates.
+  default_tags {
+    tags = {
+      "auto-delete" = "never"
+    }
+  }
 }
 
 import {
