@@ -158,20 +158,6 @@ locals {
   })
 }
 
-# ----------------------------------------------------------------------------
-# DynamoDB (rows y = 28 to 34)
-#
-# Most DynamoDB metrics have TWO dimensions: TableName and Operation (Query,
-# GetItem, PutItem...). Instead of listing every operation, these graphs use a
-# SEARCH expression: "find every metric with this name for this table, one line
-# per operation". New operations show up by themselves.
-#   {AWS/DynamoDB,TableName,Operation}   namespace and the dimensions to match
-#   MetricName="..." TableName="..."      exact-match filters
-# $${PROP('Dim.Operation')} in a label is filled in per line ("$$" stops
-# Terraform reading it as its own interpolation).
-# UserErrors is the exception: it has no table, it counts 400s for the whole
-# account and Region.
-# ----------------------------------------------------------------------------
 locals {
   ddb = length(var.dynamodb_table_names) > 0
 
@@ -317,4 +303,58 @@ locals {
 resource "aws_cloudwatch_dashboard" "this" {
   dashboard_name = "${var.environment}-curio"
   dashboard_body = local.dashboard_body
+}
+
+resource "aws_sns_topic" "alerts" {
+  name = "${var.environment}-curio"
+}
+
+resource "aws_sns_topic_subscription" "email" {
+  endpoint  = var.email
+  protocol  = "email"
+  topic_arn = aws_sns_topic.alerts.arn
+}
+
+resource "aws_cloudwatch_metric_alarm" "web-5xx-errors" {
+  alarm_name                = "${var.environment}-curio-alarm"
+  comparison_operator       = "GreaterThanOrEqualToThreshold"
+  evaluation_periods        = 2
+  threshold                 = 5
+  alarm_description         = "Request Error rate has exceeded 5%"
+  insufficient_data_actions = []
+  alarm_actions = [aws_sns_topic.alerts.arn]
+  depends_on = [aws_sns_topic.alerts]
+
+  metric_query {
+    id          = "e1"
+    expression  = "m2/m1*100"
+    label       = "Error Rate"
+    return_data = true
+  }
+  metric_query {
+    id = "m1"
+    metric {
+      metric_name = "RequestCount"
+      namespace   = "AWS/ApplicationELB"
+      period      = 60
+      stat        = "Sum"
+      unit        = "Count"
+      dimensions = {
+        LoadBalancer = var.web_load_balancer_arn
+      }
+    }
+  }
+  metric_query {
+    id = "m2"
+    metric {
+      metric_name = "HTTPCode_ELB_5XX_Count"
+      namespace   = "AWS/ApplicationELB"
+      period      = 60
+      stat        = "Sum"
+      unit        = "Count"
+      dimensions = {
+        LoadBalancer = var.web_load_balancer_arn
+      }
+    }
+  }
 }
