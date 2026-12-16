@@ -79,12 +79,8 @@ variable "route53_account_id" {
   default     = null
 }
 
-variable "web_load_balancer_arn" {
-  description = "web load balancer "
-  type = string
-}
-
 variable "email" {
-  description = "email for ops on call"
-  type = string
+  description = "Address the alerts topic emails. Read from SSM, never set in the repo."
+  type        = string
+  sensitive   = true
 }

@@ -105,6 +105,12 @@ data "aws_ssm_parameter" "web_allowed_cidrs" {
   name = "/shopflow/config/web-allowed-cidrs"
 }
 
+# Address for alarm emails. Kept in SSM (central account, created by hand)
+# because the repo is public.
+data "aws_ssm_parameter" "alert_email" {
+  name = "/shopflow/config/alert-email"
+}
+
 module "alb_web" {
   source                = "../../modules/alb"
   providers             = { aws = aws.dev }
@@ -134,11 +140,11 @@ module "ecs_web" {
   private_subnet_ids    = module.network.private_subnet_ids
   region                = "ca-central-1"
   target_group_arn      = module.alb_web.target_group_arn
-  desired_count         = 1
+  desired_count         = 2
   container_port        = 8000
   cpu                   = 256
   memory                = 512
-  log_retention_days    = 7
+  log_retention_days    = 30
   depends_on            = [module.alb_web]
   client_id             = module.cognito.client_id
   cognito_domain        = "https://${module.cognito.cognito_domain}.auth.ca-central-1.amazoncognito.com"
@@ -153,7 +159,7 @@ module "cognito" {
 }
 
 module "observability" {
-  source = "../../modules/observability"
+  source    = "../../modules/observability"
   providers = { aws = aws.dev }
 
   environment = "dev"
@@ -167,10 +173,9 @@ module "observability" {
   ecs_cluster_name       = module.ecr.ecs_cluster_name
   web_service_name       = module.ecs_web.service_name
   api_service_name       = module.ecr.api_service_name
-  dynamodb_table_names = ["dev-course-catalog", "dev-user-progress"]
-  aurora_instance_ids = ["dev-curio-0"]
+  dynamodb_table_names   = ["dev-course-catalog", "dev-user-progress"]
+  aurora_instance_ids    = ["dev-curio-0"]
   route53_hosted_zone_id = "Z0209026UGN9PELUYCU3"
   route53_account_id     = data.aws_caller_identity.central.account_id
-  email                  = var.email
-  web_load_balancer_arn  = module.alb_web.alb_arn
+  email                  = data.aws_ssm_parameter.alert_email.insecure_value
 }

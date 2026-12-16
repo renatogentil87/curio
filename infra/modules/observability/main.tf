@@ -307,53 +307,156 @@ resource "aws_cloudwatch_dashboard" "this" {
 
 resource "aws_sns_topic" "alerts" {
   name = "${var.environment}-curio"
+   tags = {
+    ManagedBy = "Terraform"
+    Application = "curio"
+    Environment = "${var.environment}"
+  }
 }
 
 resource "aws_sns_topic_subscription" "email" {
   endpoint  = var.email
   protocol  = "email"
   topic_arn = aws_sns_topic.alerts.arn
+
 }
 
-resource "aws_cloudwatch_metric_alarm" "web-5xx-errors" {
-  alarm_name                = "${var.environment}-curio-alarm"
-  comparison_operator       = "GreaterThanOrEqualToThreshold"
-  evaluation_periods        = 2
-  threshold                 = 5
-  alarm_description         = "Request Error rate has exceeded 5%"
+locals {
+  web_5xx = {
+    threshold_percent = 5
+    min_requests      = 10
+    period            = 60
+    datapoints        = 3
+    evaluation        = 5
+  }
+}
+
+resource "aws_cloudwatch_metric_alarm" "web_5xx_rate" {
+  alarm_name          = "${var.environment}-curio-web-5xx-rate"
+  alarm_description   = "Web 5XX responses (app and ALB) are at least ${local.web_5xx.threshold_percent}% of requests, with at least ${local.web_5xx.min_requests} requests a minute, in ${local.web_5xx.datapoints} of ${local.web_5xx.evaluation} minutes."
+  comparison_operator = "GreaterThanOrEqualToThreshold"
+  threshold           = local.web_5xx.threshold_percent
+  evaluation_periods  = local.web_5xx.evaluation
+  datapoints_to_alarm = local.web_5xx.datapoints
+
+  # A minute with no requests or no errors publishes no datapoint. That is
+  # healthy, not unknown.
+  treat_missing_data = "notBreaching"
+
+  alarm_actions             = [aws_sns_topic.alerts.arn]
+  ok_actions                = [aws_sns_topic.alerts.arn]
   insufficient_data_actions = []
-  alarm_actions = [aws_sns_topic.alerts.arn]
-  depends_on = [aws_sns_topic.alerts]
+   tags = {
+    ManagedBy = "Terraform"
+    Application = "curio"
+    Environment = "${var.environment}"
+  }
 
   metric_query {
-    id          = "e1"
-    expression  = "m2/m1*100"
-    label       = "Error Rate"
+    id          = "rate"
+    label       = "Web 5XX rate (%)"
+    expression  = "IF(FILL(requests, 0) >= ${local.web_5xx.min_requests}, (FILL(target_5xx, 0) + FILL(elb_5xx, 0)) / requests * 100, 0)"
     return_data = true
   }
+
+  metric_query {
+    id = "requests"
+    metric {
+      namespace   = "AWS/ApplicationELB"
+      metric_name = "RequestCount"
+      dimensions  = { LoadBalancer = var.web_alb_arn_suffix }
+      period      = local.web_5xx.period
+      stat        = "Sum"
+    }
+  }
+
+  metric_query {
+    id = "target_5xx"
+    metric {
+      namespace   = "AWS/ApplicationELB"
+      metric_name = "HTTPCode_Target_5XX_Count"
+      dimensions  = { LoadBalancer = var.web_alb_arn_suffix }
+      period      = local.web_5xx.period
+      stat        = "Sum"
+    }
+  }
+
+  metric_query {
+    id = "elb_5xx"
+    metric {
+      namespace   = "AWS/ApplicationELB"
+      metric_name = "HTTPCode_ELB_5XX_Count"
+      dimensions  = { LoadBalancer = var.web_alb_arn_suffix }
+      period      = local.web_5xx.period
+      stat        = "Sum"
+    }
+  }
+}
+
+# The alarm's Terraform address changed from web-5xx-errors. The alarm is still
+# replaced, because its name changed, but the plan shows it as one replacement.
+moved {
+  from = aws_cloudwatch_metric_alarm.web-5xx-errors
+  to   = aws_cloudwatch_metric_alarm.web_5xx_rate
+}
+
+locals {
+  ecs_services = {
+    web = var.web_service_name
+    api = var.api_service_name
+  }
+}
+
+resource "aws_cloudwatch_metric_alarm" "ecs_running_minus_desired_task" {
+  for_each = tomap(local.ecs_services)
+
+  alarm_name          = "${var.environment}-curio-task-count-${each.key}"
+  alarm_description   = "Desired tasks minus running tasks for ${each.key}"
+  comparison_operator = "GreaterThanOrEqualToThreshold"
+  threshold           = 1
+  evaluation_periods  = 5
+  datapoints_to_alarm = 3
+  treat_missing_data  = "notBreaching"
+
+  alarm_actions             = [aws_sns_topic.alerts.arn]
+  ok_actions                = [aws_sns_topic.alerts.arn]
+  insufficient_data_actions = []
+  tags = {
+    ManagedBy = "Terraform"
+    Application = "curio"
+    Environment = "${var.environment}"
+  }
+  metric_query {
+    id          = "e1"
+    label       = "Missing Desired Tasks"
+    expression  = "m2 - m1"
+    return_data = true
+  }
+
   metric_query {
     id = "m1"
     metric {
-      metric_name = "RequestCount"
-      namespace   = "AWS/ApplicationELB"
+      namespace   = "ECS/ContainerInsights"
+      metric_name = "RunningTaskCount"
       period      = 60
-      stat        = "Sum"
-      unit        = "Count"
+      stat        = "Maximum"
       dimensions = {
-        LoadBalancer = var.web_load_balancer_arn
+        ClusterName = var.ecs_cluster_name
+        ServiceName = each.value
       }
     }
   }
+
   metric_query {
     id = "m2"
     metric {
-      metric_name = "HTTPCode_ELB_5XX_Count"
-      namespace   = "AWS/ApplicationELB"
+      namespace   = "ECS/ContainerInsights"
+      metric_name = "DesiredTaskCount"
       period      = 60
-      stat        = "Sum"
-      unit        = "Count"
+      stat        = "Maximum"
       dimensions = {
-        LoadBalancer = var.web_load_balancer_arn
+        ClusterName = var.ecs_cluster_name
+        ServiceName = each.value
       }
     }
   }
