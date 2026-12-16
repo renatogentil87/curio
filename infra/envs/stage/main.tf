@@ -49,32 +49,6 @@ module "ecr" {
   service     = "web"
 }
 
-module "ecs_web" {
-  source      = "../../modules/ecs-web"
-  providers   = { aws = aws.stage }
-  environment = "stage"
-  vpc_cidr    = module.network.vpc_cidr
-  vpc_id      = module.network.vpc_id
-
-  alb_security_group_id = module.alb_web.alb_security_group_id
-  api_base_url          = "http://${module.ecr.api_alb_dns_name}"
-  ecs_cluster_arn       = module.ecr.ecs_cluster_arn
-  image_url             = "247961239860.dkr.ecr.ca-central-1.amazonaws.com/stage-curio-web:37c3368"
-  private_subnet_ids    = module.network.private_subnet_ids
-  region                = "ca-central-1"
-  target_group_arn      = module.alb_web.target_group_arn
-  desired_count         = 1
-  container_port        = 8000
-  cpu                   = 256
-  memory                = 512
-  log_retention_days    = 7
-  depends_on            = [module.alb_web]
-  client_id             = module.cognito.client_id
-  cognito_domain        = "https://${module.cognito.cognito_domain}.auth.ca-central-1.amazoncognito.com"
-  logout_url            = "https://dev.curio.rrdog.people.aws.dev/signed-out"
-  alb_arn               = module.alb_web.alb_arn
-}
-
 module "cognito" {
   providers   = { aws = aws.stage }
   source      = "../../modules/cognito"
