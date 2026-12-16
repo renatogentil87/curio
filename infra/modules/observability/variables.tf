@@ -78,13 +78,3 @@ variable "route53_account_id" {
   type        = string
   default     = null
 }
-
-variable "web_load_balancer_arn" {
-  description = "web load balancer "
-  type = string
-}
-
-variable "email" {
-  description = "email for ops on call"
-  type = string
-}

@@ -133,6 +133,18 @@ data "aws_iam_policy_document" "deployer_perms" {
     resources = ["*"]
   }
   statement {
+    sid       = "CloudWatchPermissions"
+    effect    = "Allow"
+    actions   = ["cloudwatch:*"]
+    resources = ["*"]
+  }
+  statement {
+    sid       = "SNSPermissions"
+    effect    = "Allow"
+    actions   = ["sns:*"]
+    resources = ["*"]
+  }
+  statement {
     sid       = "RdsServiceLinkedRole"
     effect    = "Allow"
     actions   = ["iam:CreateServiceLinkedRole"]
