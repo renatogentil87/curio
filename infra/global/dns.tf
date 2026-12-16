@@ -45,16 +45,7 @@ data "aws_lb" "this_stage" {
   provider = aws.stage
   name     = "stage-curio-web"
 }
-resource "aws_route53_record" "stage-curio" {
-  zone_id = aws_route53_zone.parent.id
-  name    = "stage.curio.rrdog.people.aws.dev"
-  type    = "A"
-  alias {
-    name                   = data.aws_lb.this_stage.dns_name
-    zone_id                = data.aws_lb.this_stage.zone_id
-    evaluate_target_health = true
-  }
-}
+
 
 
 
