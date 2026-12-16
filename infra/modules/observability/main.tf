@@ -541,6 +541,7 @@ resource "aws_cloudwatch_metric_alarm" "health_host_count_minus_one" {
 
   metric_query {
     id = "HealthyHostcount"
+    return_data = true
     metric {
       namespace   = "AWS/ApplicationELB"
       metric_name = "HealthyHostCount"
