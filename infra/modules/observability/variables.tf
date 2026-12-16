@@ -80,5 +80,5 @@ variable "route53_account_id" {
 }
 variable "email" {
   description = "email"
-  type = string
+  type        = string
 }
