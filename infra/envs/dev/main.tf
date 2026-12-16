@@ -153,7 +153,7 @@ module "cognito" {
 }
 
 module "observability" {
-  source    = "../../modules/observability"
+  source = "../../modules/observability"
   providers = { aws = aws.dev }
 
   environment = "dev"
@@ -167,8 +167,9 @@ module "observability" {
   ecs_cluster_name       = module.ecr.ecs_cluster_name
   web_service_name       = module.ecs_web.service_name
   api_service_name       = module.ecr.api_service_name
-  dynamodb_table_names   = ["dev-course-catalog", "dev-user-progress"]
-  aurora_instance_ids    = ["dev-curio-0"]
+  dynamodb_table_names = ["dev-course-catalog", "dev-user-progress"]
+  aurora_instance_ids = ["dev-curio-0"]
   route53_hosted_zone_id = "Z0209026UGN9PELUYCU3"
   route53_account_id     = data.aws_caller_identity.central.account_id
+  email                  = data.aws_ssm_parameter.alert-email
 }

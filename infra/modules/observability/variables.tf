@@ -78,3 +78,7 @@ variable "route53_account_id" {
   type        = string
   default     = null
 }
+variable "email" {
+  description = "email"
+  type = string
+}

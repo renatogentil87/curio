@@ -34,3 +34,7 @@ provider "aws" {
     role_arn = "arn:aws:iam::${data.aws_ssm_parameter.dev_account_id.value}:role/shopflow-governance-deployer"
   }
 }
+
+data "aws_ssm_parameter" "alert-email" {
+  name = "/shopflow/config/alert-email"
+}
