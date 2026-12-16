@@ -78,9 +78,3 @@ variable "route53_account_id" {
   type        = string
   default     = null
 }
-
-variable "email" {
-  description = "Address the alerts topic emails. Read from SSM, never set in the repo."
-  type        = string
-  sensitive   = true
-}
