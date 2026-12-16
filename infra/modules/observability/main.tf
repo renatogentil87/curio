@@ -307,8 +307,8 @@ resource "aws_cloudwatch_dashboard" "this" {
 
 resource "aws_sns_topic" "alerts" {
   name = "${var.environment}-curio"
-   tags = {
-    ManagedBy = "Terraform"
+  tags = {
+    ManagedBy   = "Terraform"
     Application = "curio"
     Environment = "${var.environment}"
   }
@@ -346,8 +346,8 @@ resource "aws_cloudwatch_metric_alarm" "web_5xx_rate" {
   alarm_actions             = [aws_sns_topic.alerts.arn]
   ok_actions                = [aws_sns_topic.alerts.arn]
   insufficient_data_actions = []
-   tags = {
-    ManagedBy = "Terraform"
+  tags = {
+    ManagedBy   = "Terraform"
     Application = "curio"
     Environment = "${var.environment}"
   }
@@ -422,7 +422,7 @@ resource "aws_cloudwatch_metric_alarm" "ecs_running_minus_desired_task" {
   ok_actions                = [aws_sns_topic.alerts.arn]
   insufficient_data_actions = []
   tags = {
-    ManagedBy = "Terraform"
+    ManagedBy   = "Terraform"
     Application = "curio"
     Environment = "${var.environment}"
   }
@@ -458,6 +458,63 @@ resource "aws_cloudwatch_metric_alarm" "ecs_running_minus_desired_task" {
         ClusterName = var.ecs_cluster_name
         ServiceName = each.value
       }
+    }
+  }
+}
+
+resource "aws_cloudwatch_metric_alarm" "elb_authentication_alarm" {
+  alarm_name          = "${var.environment}-curio-auth-error-count"
+  alarm_description   = "Authentication errors on web ELB }"
+  comparison_operator = "GreaterThanOrEqualToThreshold"
+  threshold           = 25
+  evaluation_periods  = 5
+  datapoints_to_alarm = 3
+  treat_missing_data  = "notBreaching"
+
+  alarm_actions             = [aws_sns_topic.alerts.arn]
+  ok_actions                = [aws_sns_topic.alerts.arn]
+  insufficient_data_actions = []
+  tags = {
+    ManagedBy   = "Terraform"
+    Application = "curio"
+    Environment = "${var.environment}"
+  }
+
+  metric_query {
+    id          = "rate"
+    label       = "Authentication error rate"
+    expression  = "IF(FILL(success,0) + FILL(error,0) + FILL(failure,0) >= 5, (FILL(error,0) + FILL(failure,0)) / (FILL(success,0) + FILL(error,0) + FILL(failure,0)) * 100, 0)"
+    return_data = true
+  }
+
+  metric_query {
+    id = "error"
+    metric {
+      namespace   = "AWS/ApplicationELB"
+      metric_name = "ELBAuthError"
+      dimensions  = { LoadBalancer = var.web_alb_arn_suffix }
+      period      = 60
+      stat        = "Sum"
+    }
+  }
+  metric_query {
+    id = "failure"
+    metric {
+      namespace   = "AWS/ApplicationELB"
+      metric_name = "ELBAuthFailure"
+      dimensions  = { LoadBalancer = var.web_alb_arn_suffix }
+      period      = 60
+      stat        = "Sum"
+    }
+  }
+  metric_query {
+    id = "success"
+    metric {
+      namespace   = "AWS/ApplicationELB"
+      metric_name = "ELBAuthSuccess"
+      dimensions  = { LoadBalancer = var.web_alb_arn_suffix }
+      period      = 60
+      stat        = "Sum"
     }
   }
 }

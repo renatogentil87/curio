@@ -25,5 +25,5 @@ variable "region" {
 
 variable "email" {
   description = "email"
-  type = string
+  type        = string
 }
