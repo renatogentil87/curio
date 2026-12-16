@@ -171,5 +171,5 @@ module "observability" {
   aurora_instance_ids = ["dev-curio-0"]
   route53_hosted_zone_id = "Z0209026UGN9PELUYCU3"
   route53_account_id     = data.aws_caller_identity.central.account_id
-  email                  = data.aws_ssm_parameter.alert-email
+  email                  = var.email
 }
