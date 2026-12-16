@@ -42,3 +42,9 @@ module "s3-videos" {
   environment = "stage"
 }
 
+module "ecr" {
+  source = "../../modules/ecr"
+  providers = { aws = aws.stage }
+  environment = "stage"
+  service     = "web"
+}

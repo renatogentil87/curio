@@ -32,3 +32,10 @@ module "s3-videos" {
   source      = "../../modules/s3"
   environment = "prod"
 }
+
+module "ecr" {
+  source = "../../modules/ecr"
+  providers = { aws = aws.prod }
+  environment = "prod"
+  service     = "web"
+}
