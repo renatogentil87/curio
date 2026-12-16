@@ -551,8 +551,21 @@ resource "aws_cloudwatch_metric_alarm" "health_host_count_minus_one" {
   }
 }
 
+locals {
+  load_balancers = {
+    web = {
+      alb_arn_suffix = var.web_alb_arn_suffix
+      tg_arn_suffix  = var.web_target_group_arn_suffix
+    }
+    api = {
+      alb_arn_suffix = var.api_alb_arn_suffix
+      tg_arn_suffix  = var.api_target_group_arn_suffix
+    }
+  }
+}
+
 resource "aws_cloudwatch_metric_alarm" "target_response_time" {
-  for_each = tomap(local.ecs_services)
+  for_each = tomap(local.load_balancers)
 
   alarm_name          = "${var.environment}-curio-target-response-time-${each.key}"
   alarm_description   = "Target Response time for both web and api ecs services p90"
