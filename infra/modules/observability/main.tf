@@ -518,3 +518,67 @@ resource "aws_cloudwatch_metric_alarm" "elb_authentication_alarm" {
     }
   }
 }
+
+
+resource "aws_cloudwatch_metric_alarm" "health_host_count_minus_one" {
+  for_each = tomap(local.ecs_services)
+  alarm_name          = "${var.environment}-curio-health-host-count-${each.key}"
+  alarm_description   = "Count of health host count < 1  Web ELB and API ELB"
+  comparison_operator = "LessThanThreshold"
+  threshold           = 1
+  evaluation_periods  = 5
+  datapoints_to_alarm = 3
+  treat_missing_data  = "notBreaching"
+
+  alarm_actions             = [aws_sns_topic.alerts.arn]
+  ok_actions                = [aws_sns_topic.alerts.arn]
+  insufficient_data_actions = []
+  tags = {
+    ManagedBy   = "Terraform"
+    Application = "curio"
+    Environment = "${var.environment}"
+  }
+
+  metric_query {
+    id = "HealthyHostcount"
+    metric {
+      namespace   = "AWS/ApplicationELB"
+      metric_name = "HealthyHostCount"
+      dimensions  = { LoadBalancer = each.key }
+      period      = 60
+      stat        = "Sum"
+    }
+  }
+}
+
+resource "aws_cloudwatch_metric_alarm" "target_response_time" {
+  for_each = tomap(local.ecs_services)
+  alarm_name          = "${var.environment}-curio-health-host-count-${each.key}"
+  alarm_description   = "Target Response time for both web and api ecs services p90"
+  comparison_operator = "GreaterThanThreshold"
+  threshold           = 2
+  evaluation_periods  = 5
+  datapoints_to_alarm = 3
+  treat_missing_data  = "notBreaching"
+  extended_statistic = "p90"
+  alarm_actions             = [aws_sns_topic.alerts.arn]
+  ok_actions                = [aws_sns_topic.alerts.arn]
+  insufficient_data_actions = []
+  tags = {
+    ManagedBy   = "Terraform"
+    Application = "curio"
+    Environment = "${var.environment}"
+  }
+
+  metric_query {
+    id = "TargetResponsetime"
+    metric {
+      namespace   = "AWS/ApplicationELB"
+      metric_name = "TargetResponseTime"
+      dimensions  = { LoadBalancer = each.key }
+      period      = 60
+      stat        = "Sum"
+
+    }
+  }
+}
