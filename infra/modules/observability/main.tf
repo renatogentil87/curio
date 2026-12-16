@@ -553,32 +553,38 @@ resource "aws_cloudwatch_metric_alarm" "health_host_count_minus_one" {
 
 resource "aws_cloudwatch_metric_alarm" "target_response_time" {
   for_each = tomap(local.ecs_services)
-  alarm_name          = "${var.environment}-curio-health-host-count-${each.key}"
+
+  alarm_name          = "${var.environment}-curio-target-response-time-${each.key}"
   alarm_description   = "Target Response time for both web and api ecs services p90"
   comparison_operator = "GreaterThanThreshold"
   threshold           = 2
   evaluation_periods  = 5
   datapoints_to_alarm = 3
   treat_missing_data  = "notBreaching"
-  extended_statistic = "p90"
+
   alarm_actions             = [aws_sns_topic.alerts.arn]
   ok_actions                = [aws_sns_topic.alerts.arn]
   insufficient_data_actions = []
-  tags = {
-    ManagedBy   = "Terraform"
-    Application = "curio"
-    Environment = "${var.environment}"
-  }
 
   metric_query {
-    id = "TargetResponsetime"
+    id          = "m1"
+    return_data = true
+
     metric {
       namespace   = "AWS/ApplicationELB"
       metric_name = "TargetResponseTime"
-      dimensions  = { LoadBalancer = each.key }
-      period      = 60
-      stat        = "Sum"
-
+      dimensions = {
+        LoadBalancer = each.value.alb_arn_suffix
+        TargetGroup  = each.value.tg_arn_suffix
+      }
+      period = 60
+      stat   = "p90"
     }
+  }
+
+  tags = {
+    ManagedBy   = "Terraform"
+    Application = "curio"
+    Environment = var.environment
   }
 }
