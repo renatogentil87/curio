@@ -521,14 +521,14 @@ resource "aws_cloudwatch_metric_alarm" "elb_authentication_alarm" {
 
 
 resource "aws_cloudwatch_metric_alarm" "health_host_count_minus_one" {
-  for_each = tomap(local.ecs_services)
+  for_each = tomap(local.load_balancers)
   alarm_name          = "${var.environment}-curio-health-host-count-${each.key}"
   alarm_description   = "Count of health host count < 1  Web ELB and API ELB"
   comparison_operator = "LessThanThreshold"
   threshold           = 1
   evaluation_periods  = 5
   datapoints_to_alarm = 3
-  treat_missing_data  = "notBreaching"
+  treat_missing_data  = "breaching"
 
   alarm_actions             = [aws_sns_topic.alerts.arn]
   ok_actions                = [aws_sns_topic.alerts.arn]
@@ -540,14 +540,14 @@ resource "aws_cloudwatch_metric_alarm" "health_host_count_minus_one" {
   }
 
   metric_query {
-    id = "HealthyHostcount"
+    id = "m1"
     return_data = true
     metric {
       namespace   = "AWS/ApplicationELB"
       metric_name = "HealthyHostCount"
-      dimensions  = { LoadBalancer = each.key }
+      dimensions  = { LoadBalancer = each.value.alb_arn_suffix }
       period      = 60
-      stat        = "Sum"
+      stat        = "Minimum"
     }
   }
 }
