@@ -20,3 +20,15 @@ module "network" {
   public_subnet_cidrs  = var.public_subnet_cidrs
   private_subnet_cidrs = var.private_subnet_cidrs
 }
+
+module "dynamodb" {
+  providers   = { aws = aws.prod }
+  source      = "../../modules/dynamodb"
+  environment = "prod"
+}
+
+module "s3-videos" {
+  providers   = { aws = aws.prod }
+  source      = "../../modules/s3"
+  environment = "prod"
+}
