@@ -74,6 +74,12 @@ module "acm_stage" {
   environment = "stage"
   domain_name = "stage.curio.rrdog.people.aws.dev"
   zone_id     = "Z0209026UGN9PELUYCU3"
+}
 
-
+module "acm_prod" {
+  source = "../modules/acm"
+  providers = {aws = aws.prod, aws.dns = aws}
+  environment = "prod"
+  domain_name = "prod.curio.rrdog.people.aws.dev"
+  zone_id     = "Z0209026UGN9PELUYCU3"
 }
