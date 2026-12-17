@@ -43,8 +43,8 @@ module "s3-videos" {
 }
 
 module "ecr" {
-  source = "../../modules/ecr"
-  providers = { aws = aws.stage }
+  source      = "../../modules/ecr"
+  providers   = { aws = aws.stage }
   environment = "stage"
   service     = "web"
 }
@@ -121,6 +121,21 @@ module "ecs_api" {
   cognito_client_id   = module.cognito.client_id
   aws_region          = "ca-central-1"
   push_role_arn       = local.app_build_role_arn
+}
+
+# The stage API repository was first created by a separate modules/ecr call
+# (module.ecr_api), which has been removed. modules/ecs creates the API
+# repository itself, with the same name, so these blocks hand the existing
+# repository and its lifecycle policy to module.ecs_api instead of destroying
+# and recreating them. The repository holds the stage API images.
+moved {
+  from = module.ecr_api.aws_ecr_repository.this
+  to   = module.ecs_api.aws_ecr_repository.api-curio
+}
+
+moved {
+  from = module.ecr_api.aws_ecr_lifecycle_policy.this
+  to   = module.ecs_api.aws_ecr_lifecycle_policy.api
 }
 
 resource "aws_iam_service_linked_role" "ecs" {
