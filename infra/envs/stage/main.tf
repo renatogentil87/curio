@@ -6,7 +6,7 @@ data "aws_availability_zones" "available" {
     values = ["opt-in-not-required"]
   }
 }
-
+data "aws_caller_identity" "central" {}
 locals {
   azs = slice(data.aws_availability_zones.available.names, 0, var.az_count)
 }
@@ -47,6 +47,13 @@ module "ecr" {
   providers = { aws = aws.stage }
   environment = "stage"
   service     = "web"
+}
+
+module "ecr_api" {
+  source = "../../modules/ecr"
+  providers = { aws = aws.stage }
+  environment = "stage"
+  service     = "api"
 }
 
 module "cognito" {
