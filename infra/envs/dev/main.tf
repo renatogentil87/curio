@@ -54,7 +54,6 @@ module "ecr" {
   cognito_client_id   = module.cognito.client_id
   aws_region          = "ca-central-1"
   push_role_arn       = local.app_build_role_arn
-
 }
 
 resource "aws_iam_service_linked_role" "ecs" {
