@@ -49,13 +49,6 @@ module "ecr" {
   service     = "web"
 }
 
-module "ecr_api" {
-  source = "../../modules/ecr"
-  providers = { aws = aws.stage }
-  environment = "stage"
-  service     = "api"
-}
-
 module "cognito" {
   providers   = { aws = aws.stage }
   source      = "../../modules/cognito"
