@@ -94,7 +94,7 @@ module "ecs_web" {
   alb_security_group_id = module.alb_web.alb_security_group_id
   api_base_url          = "http://${module.ecs_api.api_alb_dns_name}"
   ecs_cluster_arn       = module.ecs_api.ecs_cluster_arn
-  image_url             = "758373995758.dkr.ecr.ca-central-1.amazonaws.com/dev-curio-web:800c90a"
+  image_url             = "247961239860.dkr.ecr.ca-central-1.amazonaws.com/dev-curio-web:475c8c9"
   private_subnet_ids    = module.network.private_subnet_ids
   region                = "ca-central-1"
   target_group_arn      = module.alb_web.target_group_arn
@@ -114,7 +114,7 @@ module "ecs_api" {
   providers           = { aws = aws.stage }
   source              = "../../modules/ecs"
   environment         = "stage"
-  api_image_url       = "758373995758.dkr.ecr.ca-central-1.amazonaws.com/dev-curio-api:800c90a"
+  api_image_url       = "247961239860.dkr.ecr.ca-central-1.amazonaws.com/stage-curio-api:475c8c9"
   region              = "ca-central-1"
   vpc_id              = module.network.vpc_id
   private_subnets_ids = module.network.private_subnet_ids
