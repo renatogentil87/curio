@@ -131,7 +131,7 @@ module "ecs_api" {
 }
 
 resource "aws_iam_service_linked_role" "ecs" {
-  provider         = aws.dev
+  provider         = aws.stage
   aws_service_name = "ecs.amazonaws.com"
 }
 
@@ -139,7 +139,6 @@ resource "time_sleep" "wait_for_ecs_slr" {
   depends_on      = [aws_iam_service_linked_role.ecs]
   create_duration = "30s"
 }
-data "aws_caller_identity" "central" {}
 
 locals {
   app_build_role_arn = "arn:aws:iam::${data.aws_caller_identity.central.account_id}:role/curio-app-build-codebuild"
