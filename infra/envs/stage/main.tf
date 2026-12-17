@@ -83,3 +83,64 @@ data "aws_acm_certificate" "web" {
   statuses    = ["ISSUED"]
   most_recent = true
 }
+
+module "ecs_web" {
+  source      = "../../modules/ecs-web"
+  providers   = { aws = aws.stage }
+  environment = "stage"
+  vpc_cidr    = module.network.vpc_cidr
+  vpc_id      = module.network.vpc_id
+
+  alb_security_group_id = module.alb_web.alb_security_group_id
+  api_base_url          = "http://${module.ecs_api.api_alb_dns_name}"
+  ecs_cluster_arn       = module.ecs_api.ecs_cluster_arn
+  image_url             = "758373995758.dkr.ecr.ca-central-1.amazonaws.com/dev-curio-web:800c90a"
+  private_subnet_ids    = module.network.private_subnet_ids
+  region                = "ca-central-1"
+  target_group_arn      = module.alb_web.target_group_arn
+  desired_count         = 1
+  container_port        = 8000
+  cpu                   = 256
+  memory                = 512
+  log_retention_days    = 7
+  depends_on            = [module.alb_web]
+  client_id             = module.cognito.client_id
+  cognito_domain        = "https://${module.cognito.cognito_domain}.auth.ca-central-1.amazoncognito.com"
+  logout_url            = "https://dev.curio.rrdog.people.aws.dev/signed-out"
+  alb_arn               = module.alb_web.alb_arn
+}
+
+module "ecs_api" {
+  providers           = { aws = aws.stage }
+  source              = "../../modules/ecs"
+  environment         = "stage"
+  api_image_url       = "758373995758.dkr.ecr.ca-central-1.amazonaws.com/dev-curio-api:800c90a"
+  region              = "ca-central-1"
+  vpc_id              = module.network.vpc_id
+  private_subnets_ids = module.network.private_subnet_ids
+  vpc_cidr            = module.network.vpc_cidr
+  depends_on          = [time_sleep.wait_for_ecs_slr]
+  catalog_table_arn   = module.dynamodb.catalog_table_arn
+  catalog_table_name  = module.dynamodb.catalog_table_name
+  content_bucket_arn  = module.s3-videos.bucket_arn
+  content_bucket_name = module.s3-videos.bucket_name
+  alb_web_arn         = module.alb_web.alb_arn
+  cognito_client_id   = module.cognito.client_id
+  aws_region          = "ca-central-1"
+  push_role_arn       = local.app_build_role_arn
+}
+
+resource "aws_iam_service_linked_role" "ecs" {
+  provider         = aws.dev
+  aws_service_name = "ecs.amazonaws.com"
+}
+
+resource "time_sleep" "wait_for_ecs_slr" {
+  depends_on      = [aws_iam_service_linked_role.ecs]
+  create_duration = "30s"
+}
+data "aws_caller_identity" "central" {}
+
+locals {
+  app_build_role_arn = "arn:aws:iam::${data.aws_caller_identity.central.account_id}:role/curio-app-build-codebuild"
+}
