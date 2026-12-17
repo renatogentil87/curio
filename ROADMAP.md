@@ -18,13 +18,15 @@ I build this one milestone at a time. Each milestone is a working slice that I s
 | M3 — Data tier | ◐ in progress | — | database_adr, dynamodb_adr |
 | M4 — Auth | ◐ in progress | — | — |
 | M5 — Perf + decoupling | ☐ not started | — | — |
-| M6 — Observability + security | ☐ not started | — | — |
+| M6 — Observability + security | ◐ in progress | #84, #100 | — |
 | M7 — Resilience / DR (stretch) | ☐ not started | — | — |
 | M8 — GenAI assistant (stretch) | ☐ not started | — | — |
 
 (Mark ☐ → ◐ in progress → ☑ done, and fill in the PR link and ADR numbers.)
 
 Status notes (set from the build so far — correct if wrong):
+- **Stage** was deployed on 2026-12-17: network, data stores, ECR, Cognito, public ALB, ECS web and API, certificate and DNS. It is not in the app pipeline yet, so images reach it by hand.
+- **M6** is in progress: a CloudWatch dashboard and alarms with SNS email notification in dev (web 5XX rate, ECS tasks missing, sign-in errors, p90 latency, no healthy targets).
 - **M4** is in progress: in dev, the public ALB signs users in with Cognito (8-hour session, sign-out at `/logout`), and the web service and the API both verify the ALB-signed identity. Roles and stage/prod are still to do.
 - **M1** is in progress: the dev VPC, subnets, and route tables are up; flow logs and the stage/prod VPCs are still to do.
 - **M2** is in progress: in dev, the web tier (public ALB with HTTPS, ACM and Route 53) and the API tier (internal ALB) run on ECS Fargate (ARM64). Search by category and course pages work end to end. Public ingress is limited to an allowlist until Cognito is in place. Still to do: WAF on the public edge, and promotion to stage/prod.
@@ -356,7 +358,7 @@ Open action items from RCAs (`curio-app/RCAs/`). Each RCA keeps about five open 
 
 | ID | Action | From | Owner | Type | Status |
 |----|--------|------|-------|------|--------|
-| incident-action-item-1 | Alarms on web target 5XX and API target 4XX, notifying the platform team | RCA-1020 AI-1 | Platform team | Detect | ☐ |
+| incident-action-item-1 | Alarms for the web tier, API, ECS, pipeline and data stores, notifying the platform team (9 alarms, curio-infra #86) | RCA-1020 AI-1 | Platform team | Detect | ◐ 5 of 9 |
 | incident-action-item-2 | Safer deploys: a signed-in smoke test that loads a catalog page after each deploy, then canary or linear rollout that rolls back automatically on the incident-action-item-1 alarms | RCA-1020 AI-2 | Platform team | Prevent | ☐ |
 | incident-action-item-3 | Runbook for "web returns 503": roll back to the previous images first, saved Logs Insights queries for the API's identity failures, working read-only log access, web logs kept 30 days like the API's | RCA-1020 AI-3 | Platform team | Recover | ☐ |
 | incident-action-item-4 | Confirm why `x-amzn-oidc-data` didn't arrive across the internal load balancer (AWS Support case or an echo-target experiment), then write the ADR on passing identity to the API | RCA-1020 AI-4 | Platform team and app team | Learn | ☐ |
