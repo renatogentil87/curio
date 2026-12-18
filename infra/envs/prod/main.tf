@@ -114,7 +114,7 @@ module "ecs_api" {
   providers           = { aws = aws.prod }
   source              = "../../modules/ecs"
   environment         = "prod"
-  api_image_url       = "601303744610.dkr.ecr.ca-central-1.amazonaws.com/prod-curio-api:0fb294c"
+  api_image_url       = "601303744610.dkr.ecr.ca-central-1.amazonaws.com/prod-curio-api:21a776c"
   region              = "ca-central-1"
   vpc_id              = module.network.vpc_id
   private_subnets_ids = module.network.private_subnet_ids
