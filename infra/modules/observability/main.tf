@@ -521,7 +521,7 @@ resource "aws_cloudwatch_metric_alarm" "elb_authentication_alarm" {
 
 
 resource "aws_cloudwatch_metric_alarm" "health_host_count_minus_one" {
-  for_each = tomap(local.load_balancers)
+  for_each            = tomap(local.load_balancers)
   alarm_name          = "${var.environment}-curio-health-host-count-${each.key}"
   alarm_description   = "Count of health host count < 1  Web ELB and API ELB"
   comparison_operator = "LessThanThreshold"
@@ -540,7 +540,7 @@ resource "aws_cloudwatch_metric_alarm" "health_host_count_minus_one" {
   }
 
   metric_query {
-    id = "m1"
+    id          = "m1"
     return_data = true
     metric {
       namespace   = "AWS/ApplicationELB"
@@ -601,4 +601,89 @@ resource "aws_cloudwatch_metric_alarm" "target_response_time" {
     Application = "curio"
     Environment = var.environment
   }
+}
+
+
+resource "aws_cloudwatch_metric_alarm" "dynamodb_system_errors" {
+  for_each = toset(["GetItem", "Query", "BatchGetItem"])
+
+  alarm_name          = "${var.catalog_table_name}-${each.key}-system-errors"
+  alarm_description   = "DynamoDB system errors on ${var.catalog_table_name} ${each.key} in 3 of 5 minutes."
+  comparison_operator = "GreaterThanOrEqualToThreshold"
+  threshold           = 1
+  evaluation_periods  = 5
+  datapoints_to_alarm = 3
+  treat_missing_data  = "notBreaching"
+
+  namespace   = "AWS/DynamoDB"
+  metric_name = "SystemErrors"
+  period      = 60
+  statistic   = "Sum"
+
+  dimensions = {
+    TableName = var.catalog_table_name
+    Operation = each.key
+  }
+
+  alarm_actions             = [aws_sns_topic.alerts.arn]
+  ok_actions                = [aws_sns_topic.alerts.arn]
+  insufficient_data_actions = []
+}
+
+resource "aws_cloudwatch_metric_alarm" "dynamodb_throttled_requests" {
+  for_each = toset(["GetItem", "Query", "BatchGetItem"])
+
+  alarm_name          = "${var.catalog_table_name}-${each.key}-throttled-requests"
+  alarm_description   = "DynamoDB throttled requests on ${var.catalog_table_name} ${each.key} in 3 of 5 minutes."
+  comparison_operator = "GreaterThanOrEqualToThreshold"
+  threshold           = 1
+  evaluation_periods  = 5
+  datapoints_to_alarm = 3
+  treat_missing_data  = "notBreaching"
+
+  namespace   = "AWS/DynamoDB"
+  metric_name = "ThrottledRequests"
+  period      = 60
+  statistic   = "Sum"
+
+  dimensions = {
+    TableName = var.catalog_table_name
+    Operation = each.key
+  }
+
+  alarm_actions             = [aws_sns_topic.alerts.arn]
+  ok_actions                = [aws_sns_topic.alerts.arn]
+  insufficient_data_actions = []
+}
+
+resource "aws_cloudwatch_log_metric_filter" "api_identity_failures" {
+  name           = "${var.environment}-curio-api-identity-failures"
+  log_group_name = var.api_log_group_name
+  pattern        = "\"identity check failed\""
+
+  metric_transformation {
+    name      = "IdentityCheckFailures"
+    namespace = "Curio/${var.environment}"
+    value     = "1"
+  }
+}
+
+resource "aws_cloudwatch_metric_alarm" "api_identity_failures" {
+  alarm_name          = "${var.environment}-curio-api-identity-failures"
+  alarm_description   = "The API rejected requests it couldn't verify in 2 consecutive 5-minute periods. Check the reason in the identity check failed log lines."
+  namespace           = aws_cloudwatch_log_metric_filter.api_identity_failures.metric_transformation[0].namespace
+  metric_name         = aws_cloudwatch_log_metric_filter.api_identity_failures.metric_transformation[0].name
+  statistic           = "Sum"
+  period              = 300
+  comparison_operator = "GreaterThanOrEqualToThreshold"
+  threshold           = 1
+  evaluation_periods  = 2
+  datapoints_to_alarm = 2
+
+  # No matching log lines means no datapoint, which means no failures.
+  treat_missing_data = "notBreaching"
+
+  alarm_actions             = [aws_sns_topic.alerts.arn]
+  ok_actions                = [aws_sns_topic.alerts.arn]
+  insufficient_data_actions = []
 }

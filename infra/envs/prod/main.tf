@@ -36,8 +36,8 @@ module "s3-videos" {
 }
 
 module "ecr" {
-  source = "../../modules/ecr"
-  providers = { aws = aws.prod }
+  source      = "../../modules/ecr"
+  providers   = { aws = aws.prod }
   environment = "prod"
   service     = "web"
 }
@@ -145,9 +145,11 @@ module "observability" {
   ecs_cluster_name       = module.ecs_api.ecs_cluster_name
   web_service_name       = module.ecs_web.service_name
   api_service_name       = module.ecs_api.api_service_name
-  dynamodb_table_names   = ["dev-course-catalog", "dev-user-progress"]
+  dynamodb_table_names   = [module.dynamodb.catalog_table_name, module.dynamodb.progress_table_name]
+  catalog_table_name     = module.dynamodb.catalog_table_name
   aurora_instance_ids    = ["dev-curio-0"]
   route53_hosted_zone_id = "Z0209026UGN9PELUYCU3"
   route53_account_id     = data.aws_caller_identity.central.account_id
   email                  = var.email
+  api_log_group_name     = module.ecs_api.api_log_group_name
 }
