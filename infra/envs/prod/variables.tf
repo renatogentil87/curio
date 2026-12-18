@@ -22,3 +22,8 @@ variable "region" {
   description = "AWS region for the dev stack"
   type        = string
 }
+
+variable "email" {
+  description = "Email for the person who should receive alerts"
+  type = string
+}
