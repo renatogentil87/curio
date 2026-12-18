@@ -57,3 +57,20 @@ resource "aws_route53_record" "stage-curio" {
   }
 }
 
+data "aws_lb" "prod_lb" {
+  provider = aws.prod
+  name = "prod-curio-web"
+}
+
+resource "aws_route53_record" "prod-curio" {
+  zone_id = aws_route53_zone.parent.id
+  name    = "prod.curio.rrdog.people.aws.dev"
+  type    = "A"
+
+  alias {
+    name                   = data.aws_lb.prod_lb.dns_name
+    zone_id                = data.aws_lb.prod_lb.zone_id
+    evaluate_target_health = true
+  }
+}
+
