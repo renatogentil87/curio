@@ -94,7 +94,7 @@ module "ecs_web" {
   alb_security_group_id = module.alb_web.alb_security_group_id
   api_base_url          = "http://${module.ecs_api.api_alb_dns_name}"
   ecs_cluster_arn       = module.ecs_api.ecs_cluster_arn
-  image_url             = "601303744610.dkr.ecr.ca-central-1.amazonaws.com/dev-curio-web:266d292"
+  image_url             = "601303744610.dkr.ecr.ca-central-1.amazonaws.com/prod-curio-web:266d292"
   private_subnet_ids    = module.network.private_subnet_ids
   region                = "ca-central-1"
   target_group_arn      = module.alb_web.target_group_arn
