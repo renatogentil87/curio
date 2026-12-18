@@ -25,5 +25,5 @@ variable "region" {
 
 variable "email" {
   description = "Email for the person who should receive alerts"
-  type = string
+  type        = string
 }

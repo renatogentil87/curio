@@ -82,3 +82,13 @@ variable "email" {
   description = "email"
   type        = string
 }
+
+variable "api_log_group_name" {
+  description = "CloudWatch Logs group the API writes to, for the identity-failure metric filter."
+  type        = string
+}
+
+variable "catalog_table_name" {
+  description = "DynamoDB catalog table the API reads"
+  type        = string
+}
